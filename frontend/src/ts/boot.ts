@@ -3,8 +3,7 @@ import { loadFromLocalStorage } from "./config/lifecycle";
 import * as Cookies from "./cookies";
 import * as MerchBanner from "./elements/merch-banner";
 import * as Psa from "./elements/psa";
-import { startAuth } from "./auth/actions";
-import { firebaseAuthProvider } from "./auth/providers/firebase";
+import { startOfflineAuth } from "./auth/system";
 import { initConnection } from "./states/connection";
 import { setAppReady, setVersion } from "./states/core";
 import { showModal } from "./states/modals";
@@ -24,7 +23,8 @@ export async function boot(): Promise<void> {
   void fetchLatestVersion;
   void setVersion;
 
-  const authStarted = startAuth(firebaseAuthProvider);
+  // Flow State: offline, no accounts (no Firebase)
+  startOfflineAuth();
   // Flow State: no analytics, no cookie popup
   if (Cookies.getAcceptedCookies() === null) {
     Cookies.setAcceptedCookies({ security: true, analytics: false, sentry: false });
@@ -33,7 +33,6 @@ export async function boot(): Promise<void> {
   void showModal;
 
   await configLoaded;
-  await authStarted;
 
   if (accepted !== null) {
     Cookies.activateWhatsAccepted();

@@ -3,6 +3,7 @@ import { LayoutObject } from "@monkeytype/schemas/layouts";
 import { languageHashes } from "virtual:language-hashes";
 import { isDevEnvironment } from "./env";
 import { toHex } from "./strings";
+import { assetUrl } from "./asset-url";
 
 //pin implementation
 const fetch = window.fetch;
@@ -17,7 +18,7 @@ const cryptoSubtle = window.crypto.subtle;
 async function fetchJson<T>(url: string): Promise<T> {
   try {
     if (!url) throw new Error("No URL");
-    const res = await fetch(url);
+    const res = await fetch(assetUrl(url));
     if (res.ok) {
       if (!res.headers.get("content-type")?.startsWith("application/json")) {
         throw new Error("Content is not JSON");

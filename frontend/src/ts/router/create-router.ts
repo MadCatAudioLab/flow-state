@@ -61,6 +61,8 @@ export function createAppRouter(
 
   const router = createRouter({
     routeTree,
+    // Flow State: GitHub Pages serves the site from /<repo>/
+    basepath: import.meta.env.BASE_URL,
     context,
     history,
     defaultPreload: INTENT_PRELOADING ? "intent" : false,

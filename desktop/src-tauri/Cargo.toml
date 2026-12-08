@@ -1,6 +1,6 @@
 [package]
 name = "flowstate"
-version = "3.9.1"
+version = "3.10.0"
 description = "Flow State: leia livros enquanto pratica digitaÃ§Ã£o (motor do Monkeytype)"
 license = "GPL-3.0"
 edition = "2021"

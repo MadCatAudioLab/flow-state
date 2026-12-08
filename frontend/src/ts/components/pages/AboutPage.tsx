@@ -18,7 +18,8 @@ export function AboutPage(): JSXElement {
           parágrafo que aparece em destaque. Cada tecla vale um caractere: uma
           tecla errada conta como erro e o cursor segue em frente. No fim do
           parágrafo, aperte Enter. O progresso, a velocidade (ppm) e a precisão
-          ficam salvos no seu computador.
+          ficam salvos no seu aparelho (no app, numa pasta do computador; online, no
+          próprio navegador).
         </p>
         <p>
           A lâmpada mostra os atalhos. O relógio à direita mede o tempo
@@ -32,11 +33,22 @@ export function AboutPage(): JSXElement {
           <a href="https://github.com/monkeytypegame/monkeytype" target="_blank" rel="noreferrer noopener">
             Monkeytype
           </a>
-          , de Miodec e colaboradores, distribuído sob a licença{" "}
+          {" "}(
+          <a href="https://monkeytype.com" target="_blank" rel="noreferrer noopener">
+            monkeytype.com
+          </a>
+          ), de Miodec e colaboradores, distribuído sob a licença{" "}
           <a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" rel="noreferrer noopener">
             GPL-3.0
           </a>
           . Esta versão também é GPL-3.0 e vem sem garantia.
+        </p>
+        <p>
+          Código-fonte, instalador para Windows e agradecimentos:{" "}
+          <a href="https://github.com/MadCatAudioLab/flow-state" target="_blank" rel="noreferrer noopener">
+            github.com/MadCatAudioLab/flow-state
+          </a>
+          .
         </p>
       </section>
     </div>

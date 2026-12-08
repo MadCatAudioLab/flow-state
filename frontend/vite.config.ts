@@ -7,6 +7,7 @@ import {
   CSSOptions,
 } from "vite";
 import path from "node:path";
+import fs from "node:fs";
 import injectHTML from "vite-plugin-html-inject";
 import childProcess from "child_process";
 import autoprefixer from "autoprefixer";
@@ -86,6 +87,27 @@ function sassList(values) {
 }
 */
 
+/**
+ * Flow State: GitHub Pages answers unknown paths (/settings, /about...) with
+ * 404.html, so it is a copy of index.html and the app's router takes over.
+ */
+function spaFallback(): PluginOption {
+  let outDir = "";
+  return {
+    name: "flowstate-spa-404",
+    apply: "build",
+    configResolved(config) {
+      outDir = path.resolve(config.root, config.build.outDir);
+    },
+    closeBundle() {
+      const index = path.join(outDir, "index.html");
+      if (fs.existsSync(index)) {
+        fs.copyFileSync(index, path.join(outDir, "404.html"));
+      }
+    },
+  };
+}
+
 function getPlugins({
   isDevelopment,
   env,
@@ -128,9 +150,9 @@ function getPlugins({
       injectRegister: null,
       registerType: "autoUpdate",
       manifest: {
-        short_name: "Monkeytype",
-        name: "Monkeytype",
-        start_url: "/",
+        short_name: "Flow State",
+        name: "Flow State",
+        start_url: ".",
         icons: [
           {
             src: "/images/icons/maskable_icon_x512.png",
@@ -189,6 +211,7 @@ function getPlugins({
       : null,
     injectPreload(),
     minifyJson(),
+    spaFallback(),
   ];
 
   return [...plugins, ...(isDevelopment ? devPlugins : prodPlugins)].filter(
@@ -209,11 +232,6 @@ function getBuildOptions({
     rolldownOptions: {
       input: {
         monkeytype: path.resolve(__dirname, "src/index.html"),
-        email: path.resolve(__dirname, "src/email-handler.html"),
-        privacy: path.resolve(__dirname, "src/privacy-policy.html"),
-        security: path.resolve(__dirname, "src/security-policy.html"),
-        terms: path.resolve(__dirname, "src/terms-of-service.html"),
-        404: path.resolve(__dirname, "src/404.html"),
       },
       output: {
         assetFileNames: (assetInfo) => {
@@ -247,10 +265,6 @@ function getBuildOptions({
             {
               name: "vendor-sentry",
               test: /node_modules\/@sentry\//,
-            },
-            {
-              name: "vendor-firebase",
-              test: /node_modules\/@firebase\//,
             },
             {
               name: "vendor-tanstack",
@@ -342,6 +356,8 @@ export default defineConfig(({ mode }): UserConfig => {
   }
 
   return {
+    // Flow State: "/" for the desktop app, "/<repo>/" on GitHub Pages
+    base: env["FLOWSTATE_BASE"] ?? "/",
     plugins: getPlugins({ isDevelopment, useSentry: useSentry, env }),
     build: getBuildOptions({ enableSourceMaps: useSentry }),
     css: getCssOptions({ isDevelopment }),
@@ -351,17 +367,7 @@ export default defineConfig(({ mode }): UserConfig => {
       host: env["BACKEND_URL"] !== undefined,
     },
     resolve: {
-      alias: [
-        ...workspacePackagesAlias,
-        ...(isDevelopment
-          ? []
-          : [
-              {
-                find: /\/constants\/firebase-config$/,
-                replacement: "/constants/firebase-config-live",
-              },
-            ]),
-      ],
+      alias: [...workspacePackagesAlias],
     },
     clearScreen: false,
     root: "src",

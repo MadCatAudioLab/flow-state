@@ -1,7 +1,7 @@
 {
   "name": "flowstate-desktop",
   "private": true,
-  "version": "3.9.1",
+  "version": "3.10.0",
   "type": "module",
   "scripts": {
     "prepare-web": "node prepare-web.mjs",

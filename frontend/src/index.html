@@ -1,10 +1,6 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <link rel="preconnect" href="https://api.monkeytype.com" />
-    <link rel="preconnect" href="https://identitytoolkit.googleapis.com" />
-    <link rel="preconnect" href="https://www.google.com" />
-    <link rel="preconnect" href="https://www.gstatic.com" />
     <link
       rel="preload"
       href="/webfonts/RobotoMono-Regular.woff2"
@@ -27,7 +23,7 @@
     </script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Monkeytype | A minimalistic, customizable typing test</title>
+    <title>Flow State</title>
     <!-- fallback theme colors -->
     <style>
       :root {
@@ -80,12 +76,11 @@
     />
     <meta
       name="name"
-      content="Monkeytype | A minimalistic, customizable typing test"
+      content="Flow State | digite livros enquanto lê (powered by Monkeytype)"
     />
-    <meta name="image" content="https://monkeytype.com/images/mtsocial.png" />
     <meta
       name="description"
-      content="The most customizable typing test website with a minimal design and a ton of features. Test yourself in various modes, track your progress and improve your speed."
+      content="Importe um livro em PDF ou TXT e leia digitando, um parágrafo por vez. Fork do Monkeytype, livre e sem contas."
     />
     <!-- <meta
     name="keywords"
@@ -94,32 +89,23 @@
   /> -->
     <meta
       name="keywords"
-      content="typing test, monkeytype, speed test, typing, test, speed"
+      content="flow state, digitação, livros, typing, monkeytype"
     />
-    <meta name="author" content="Miodec" />
+    <meta name="author" content="Victor Nery (Flow State), Miodec (Monkeytype)" />
     <meta
       property="og:title"
-      content="Monkeytype | A minimalistic, customizable typing test"
+      content="Flow State | digite livros enquanto lê (powered by Monkeytype)"
     />
-    <meta property="og:url" content="https://monkeytype.com/" />
     <meta property="og:type" content="website" />
     <meta
-      property="og:image"
-      content="https://monkeytype.com/images/mtsocial.png"
-    />
-    <meta
       property="og:description"
-      content="The most customizable typing test website with a minimal design and a ton of features. Test yourself in various modes, track your progress and improve your speed."
+      content="Importe um livro em PDF ou TXT e leia digitando, um parágrafo por vez. Fork do Monkeytype, livre e sem contas."
     />
     <meta
       name="twitter:title"
-      content="Monkeytype | A minimalistic, customizable typing test"
+      content="Flow State | digite livros enquanto lê (powered by Monkeytype)"
     />
-    <meta
-      name="twitter:image"
-      content="https://monkeytype.com/images/mtsocial.png"
-    />
-    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:card" content="summary" />
     <meta name="darkreader-lock" />
     <meta http-equiv="Cache-Control" content="no-store" />
     <style>
@@ -146,11 +132,6 @@
   <body class="loading">
     <!-- shown without js or css, so it can't be rendered by solid -->
     <load src="html/warnings.html" />
-    <script
-      src="https://www.google.com/recaptcha/api.js?render=explicit"
-      async
-      defer
-    ></script>
     <!-- renders the app after the markup above -->
     <script type="module" src="ts/index.tsx"></script>
   </body>

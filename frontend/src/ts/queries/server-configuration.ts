@@ -1,6 +1,11 @@
 import { queryOptions } from "@tanstack/solid-query";
 import { baseKey } from "./utils/keys";
-import Ape from "../ape";
+import type Ape from "../ape";
+
+type ServerConfiguration = Extract<
+  Awaited<ReturnType<typeof Ape.configuration.get>>,
+  { status: 200 }
+>["body"]["data"];
 
 const queryKeys = {
   root: () => baseKey("serverConfiguration"),
@@ -13,16 +18,11 @@ const staleTime = Infinity;
 export const getServerConfigurationQueryOptions = () =>
   queryOptions({
     queryKey: queryKeys.root(),
-    queryFn: async () => {
-      const response = await Ape.configuration.get();
-
-      if (response.status !== 200) {
-        throw new Error(
-          `Could not fetch configuration: ${response.body.message}`,
-        );
-      }
-      return response.body.data;
+    // Flow State: offline, there is no Monkeytype server to ask
+    queryFn: async (): Promise<ServerConfiguration> => {
+      throw new Error("Flow State has no server configuration");
     },
+    retry: false,
     staleTime,
     gcTime: Infinity,
   });

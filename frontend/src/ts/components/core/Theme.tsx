@@ -10,6 +10,7 @@ import { showNoticeNotification } from "../../states/notifications";
 import { getConfiguredTheme, getTheme } from "../../theme/state";
 import { isColorDark } from "../../utils/colors";
 import { FavIcon } from "./FavIcon";
+import { assetUrl } from "../../utils/asset-url";
 
 /** The `:root` color variables for `theme`. */
 function getThemeColorsCss(theme: ThemeColors): string {
@@ -88,7 +89,7 @@ export function Theme(): JSXElement {
     } else {
       hideLoaderBar();
     }
-    linkEl()?.setAttribute("href", hasCss ? `/themes/${name}.css` : "");
+    linkEl()?.setAttribute("href", hasCss ? assetUrl(`/themes/${name}.css`) : "");
   });
 
   // tailwind's dark: variant

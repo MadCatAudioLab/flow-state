@@ -64,6 +64,16 @@ export async function initAuth(authProvider: AuthProvider): Promise<void> {
 }
 
 /**
+ * Flow State: no accounts and no server. Auth stays unavailable and the
+ * user signed out, without loading any provider (Firebase was removed).
+ */
+export function startOfflineAuth(): void {
+  provider = undefined;
+  setAuthAvailable(false);
+  setUserState(null);
+}
+
+/**
  * The provider, `undefined` while auth is unavailable; `required` throws
  * instead.
  */
