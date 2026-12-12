@@ -18,6 +18,7 @@ import "./test/tts";
 import { render } from "solid-js/web";
 import { App } from "./components/core/App";
 import { boot } from "./boot";
+import { startI18n } from "./flowstate/i18n";
 
 import "./input/hotkeys";
 
@@ -47,4 +48,6 @@ if (import.meta.env.DEV) {
 // render before anything that might touch component-rendered DOM (eg. test page).
 // Renders after the static markup in <body> (index.html)
 render(() => <App />, document.body);
+// Flow State: interface em português ou inglês
+startI18n();
 void boot();

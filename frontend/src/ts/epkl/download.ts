@@ -2,6 +2,7 @@
 // Release oficial do GitHub do DreymaR (copiado para o site a cada
 // publicação, porque o GitHub não deixa um site baixar o ZIP dele direto).
 
+import { getLang, tr } from "../flowstate/i18n";
 import { assetUrl } from "../utils/asset-url";
 import { boardKeys, stateLegend } from "./board";
 import type { CompiledLayout } from "./compile";
@@ -196,7 +197,10 @@ function readme(
     `Gerado em ${date} · layout "${lay.layoutName}" · teclado ${p.kbdType}.`,
     "",
   ];
-  return lines.filter((l, i, a) => !(l === "" && a[i - 1] === "")).join("\r\n");
+  return lines
+    .filter((l, i, a) => !(l === "" && a[i - 1] === ""))
+    .map(tr)
+    .join("\r\n");
 }
 
 async function ourFiles(
@@ -215,7 +219,7 @@ async function ourFiles(
     }
   }
   files.push({
-    name: "LEIA-ME_FlowState.txt",
+    name: getLang() === "en" ? "README_FlowState.txt" : "LEIA-ME_FlowState.txt",
     data: `﻿${readme(p, lay, release, full)}`,
   });
   files.push({

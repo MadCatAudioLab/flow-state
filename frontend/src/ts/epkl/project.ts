@@ -2,6 +2,7 @@
 // .ini do EPKL (Layout.ini + overrides); o motor do Flow State roda esses
 // mesmos arquivos, e o download leva exatamente o que foi testado.
 
+import { tr } from "../flowstate/i18n";
 import { type CompiledLayout, EpklFs, compileLayout } from "./compile";
 import {
   type IniFile,
@@ -271,7 +272,7 @@ export function layoutIni(p: EpklProject): string {
     lines.push("", `[${sect}]`, ...rows);
   }
   lines.push("");
-  return lines.join("\r\n");
+  return lines.map(tr).join("\r\n");
 }
 
 export function layoutsOverrideIni(p: EpklProject): string {
@@ -290,7 +291,9 @@ export function layoutsOverrideIni(p: EpklProject): string {
     `layout = ${list.join(", ")}`,
     `KbdType = ${p.kbdType}`,
     "",
-  ].join("\r\n");
+  ]
+    .map(tr)
+    .join("\r\n");
 }
 
 export function settingsOverrideIni(p: EpklProject): string | undefined {
@@ -305,7 +308,9 @@ export function settingsOverrideIni(p: EpklProject): string | undefined {
     "[pkl]",
     ...entries.map(([k, v]) => `${k.padEnd(15, " ")} = ${v}`),
     "",
-  ].join("\r\n");
+  ]
+    .map(tr)
+    .join("\r\n");
 }
 
 /** Arquivos do usuário, por caminho relativo à pasta do EPKL. */

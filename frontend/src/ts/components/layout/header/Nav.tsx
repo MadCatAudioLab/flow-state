@@ -8,6 +8,7 @@ import {
 } from "solid-js";
 
 import { usePendingConnectionsQuery } from "../../../collections/connections";
+import { getLang, toggleLang } from "../../../flowstate/i18n";
 import { createEffectOn } from "../../../hooks/effects";
 import { useRefWithUtils } from "../../../hooks/useRefWithUtils";
 import { getServerConfigurationQueryOptions } from "../../../queries/server-configuration";
@@ -165,6 +166,18 @@ export function Nav(): JSXElement {
         onClick={() => toggleTimerSettings()}
       >
         <i class="fas fa-fw fa-hourglass-half" />
+      </button>
+      {/* idioma: mostra para qual língua o clique troca */}
+      <button
+        id="fs-lang-btn"
+        type="button"
+        class={cn(TEXT_BUTTON, buttonClass())}
+        aria-label={getLang() === "en" ? "Português" : "English"}
+        data-balloon-pos="right"
+        data-i18n-skip
+        onClick={() => toggleLang()}
+      >
+        <i class="fas fa-fw fa-globe"></i>
       </button>
     </nav>
   );

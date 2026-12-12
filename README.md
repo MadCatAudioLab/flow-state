@@ -1,198 +1,212 @@
 # Flow State
 
-**Leia livros digitando.** Você importa um livro em PDF ou TXT e ele vira uma
-página onde se digita um parágrafo por vez: enquanto treina a digitação, você
-lê o livro.
+🌐 **English** | [Português](README.pt-BR.md)
 
-**▶ Usar online:** https://madcataudiolab.github.io/flow-state/
-**⬇ Baixar para Windows:** [Releases](https://github.com/MadCatAudioLab/flow-state/releases/latest) (instalador `Flow State_x.y.z_x64-setup.exe`)
+**Read books by typing them.** Import a book as a PDF or TXT and it becomes a
+page where you type one paragraph at a time: while you practice typing, you
+read the book.
 
-> **Flow State é um fork do [Monkeytype](https://monkeytype.com)**
-> ([código no GitHub](https://github.com/monkeytypegame/monkeytype)).
-> Todo o motor de digitação, os temas, as fontes, os sons e as configurações
-> vêm do trabalho incrível do Monkeytype e da sua comunidade. Este projeto não é
-> afiliado ao Monkeytype nem endossado por ele. Se você gosta de digitar,
-> **use e apoie o Monkeytype original**.
+**▶ Use it online:** https://madcataudiolab.github.io/flow-state/
+**⬇ Download for Windows:** [Releases](https://github.com/MadCatAudioLab/flow-state/releases/latest) (installer `Flow State_x.y.z_x64-setup.exe`)
+
+> **Flow State is a fork of [Monkeytype](https://monkeytype.com)**
+> ([code on GitHub](https://github.com/monkeytypegame/monkeytype)).
+> The whole typing engine, the themes, the fonts, the sounds and the settings
+> come from the amazing work of Monkeytype and its community. This project is
+> not affiliated with or endorsed by Monkeytype. If you like typing,
+> **use and support the original Monkeytype**.
 
 ---
 
-## Obrigado, Monkeytype 💛
+## Thank you, Monkeytype 💛
 
-Este app só existe porque o Monkeytype é software livre. Muito obrigado:
+This app only exists because Monkeytype is free software. Many thanks:
 
-- a **[Miodec](https://github.com/Miodec)**, criador do Monkeytype, por ter feito
-  o teste de digitação mais bonito e fluido da internet e por tê-lo publicado
-  sob a GPL-3.0;
-- a **todos os [contribuidores do Monkeytype](https://github.com/monkeytypegame/monkeytype/graphs/contributors)**,
-  que escreveram o motor, o cursor suave, os temas, as fontes, os idiomas, os
-  layouts e os sons que o Flow State usa;
-- a quem cria **temas** para o Monkeytype: as dezenas de temas que você encontra
-  nas configurações são deles;
-- à **comunidade do Monkeytype** no [Discord](https://www.discord.gg/monkeytype),
-  no [Reddit](https://www.reddit.com/r/monkeytype/) e nas
-  [discussões do GitHub](https://github.com/monkeytypegame/monkeytype/discussions);
-- a [Montydrei](https://www.reddit.com/user/montydrei), pelo nome "Monkeytype",
-  e a todos que deram ideias no
-  [post original do protótipo](https://www.reddit.com/r/MechanicalKeyboards/comments/gc6wx3/experimenting_with_a_completely_new_type_of/).
+- to **[Miodec](https://github.com/Miodec)**, creator of Monkeytype, for making
+  the most beautiful and fluid typing test on the internet and for releasing it
+  under the GPL-3.0;
+- to **all [Monkeytype contributors](https://github.com/monkeytypegame/monkeytype/graphs/contributors)**,
+  who wrote the engine, the smooth caret, the themes, the fonts, the languages,
+  the layouts and the sounds that Flow State uses;
+- to everyone who makes **themes** for Monkeytype: the dozens of themes in the
+  settings are theirs;
+- to the **Monkeytype community** on [Discord](https://www.discord.gg/monkeytype),
+  [Reddit](https://www.reddit.com/r/monkeytype/) and
+  [GitHub Discussions](https://github.com/monkeytypegame/monkeytype/discussions);
+- to [Montydrei](https://www.reddit.com/user/montydrei), for the name
+  "Monkeytype", and to everyone who shared ideas in the
+  [original prototype post](https://www.reddit.com/r/MechanicalKeyboards/comments/gc6wx3/experimenting_with_a_completely_new_type_of/).
 
-**Apoie o Monkeytype:** [doação no Ko-fi](https://ko-fi.com/monkeytype) ·
+**Support Monkeytype:** [donate on Ko-fi](https://ko-fi.com/monkeytype) ·
 [Patreon](https://www.patreon.com/monkeytype) ·
-[loja de camisetas](https://www.monkeytype.store/) ·
+[merch store](https://www.monkeytype.store/) ·
 [monkeytype.com](https://monkeytype.com) ·
 [github.com/monkeytypegame/monkeytype](https://github.com/monkeytypegame/monkeytype)
 
-O README original do Monkeytype está preservado em
-[docs/README-monkeytype.md](docs/README-monkeytype.md), com os créditos e as
-tecnologias do projeto original.
+Monkeytype's original README is kept in
+[docs/README-monkeytype.md](docs/README-monkeytype.md), with the credits and
+technologies of the original project.
 
-### Também obrigado a
+### Thanks also to
 
-- **[AgileFingers](https://www.agilefingers.com/)**, pela inspiração no jeito de
-  digitar (o comportamento foi reproduzido no motor do Monkeytype, sem usar
-  código do AgileFingers, que não tem relação com este projeto);
-- **[pdf.js](https://mozilla.github.io/pdf.js/)** (Mozilla), que lê os PDFs;
-- **[Tauri](https://tauri.app/)**, que transforma o site num app leve para
-  Windows;
+- **[AgileFingers](https://www.agilefingers.com/)**, for inspiring the way of
+  typing (the behavior was recreated on top of Monkeytype's engine, without any
+  AgileFingers code; AgileFingers is not related to this project);
+- **[pdf.js](https://mozilla.github.io/pdf.js/)** (Mozilla), which reads the PDFs;
+- **[Tauri](https://tauri.app/)**, which turns the site into a light Windows app;
 - **[SolidJS](https://www.solidjs.com/)**, **[Vite](https://vitejs.dev/)**,
   **[TanStack](https://tanstack.com/)**, **[Tailwind](https://tailwindcss.com/)**,
   **[Font Awesome](https://fontawesome.com/)**, **[Howler.js](https://howlerjs.com/)**
-  e todas as bibliotecas livres que o Monkeytype usa;
+  and every free library Monkeytype uses;
 - **[EPKL (EPiKaL Portable Keyboard Layout)](https://github.com/DreymaR/BigBagKbdTrixPKL)**,
-  de Øystein "DreymaR" Bech-Aase, parte do
-  **[Big Bag of Keyboard Tricks](https://dreymar.colemak.org/)**, baseado no
-  **[PKL (Portable Keyboard Layout)](https://pkl.sourceforge.net/)** de Máté
-  Farkas. Os layouts, teclas mortas, camadas Extend, Compose e PowerStrings do
-  editor de layouts EPKL são os arquivos do EPKL, usados e reempacotados com a
-  autorização do DreymaR (GPL-3.0). Veja [Layouts EPKL](#layouts-epkl);
-- às fontes livres incluídas (Roboto Mono, Lexend Deca, Fira Code, JetBrains
-  Mono, OpenDyslexic e outras), cada uma com sua própria licença.
+  by Øystein "DreymaR" Bech-Aase, part of the
+  **[Big Bag of Keyboard Tricks](https://dreymar.colemak.org/)**, based on
+  **[PKL (Portable Keyboard Layout)](https://pkl.sourceforge.net/)** by Máté
+  Farkas. The layouts, dead keys, Extend layers, Compose and PowerStrings in the
+  EPKL layout editor are EPKL's own files, used and repackaged with DreymaR's
+  permission (GPL-3.0). See [EPKL layouts](#epkl-layouts);
+- the bundled free fonts (Roboto Mono, Lexend Deca, Fira Code, JetBrains Mono,
+  OpenDyslexic and others), each under its own license.
 
 ---
 
-## Ainda é um fork? Sim.
+## Is it still a fork? Yes.
 
-O código do Flow State parte do código do Monkeytype e continua sob a mesma
-licença (GPL-3.0). O repositório não foi criado com o botão "Fork" do GitHub
-porque ele começou como uma cópia modificada, sem o histórico do Monkeytype,
-mas, no sentido do software livre, é um fork: um projeto derivado, com outro
-objetivo, que dá crédito e mantém a licença do original.
+Flow State's code starts from Monkeytype's code and stays under the same
+license (GPL-3.0). The repository was not created with GitHub's "Fork" button
+because it began as a modified copy without Monkeytype's history, but in the
+free software sense it is a fork: a derived project, with a different goal,
+that credits the original and keeps its license.
 
-## O que muda em relação ao Monkeytype
+## What changes from Monkeytype
 
-O Monkeytype é um **teste de digitação**: palavras aleatórias, citações,
-modos de tempo, ranking e conta. O Flow State usa o mesmo motor para outra
-coisa: **digitar livros inteiros**, no seu ritmo.
+Monkeytype is a **typing test**: random words, quotes, time modes, leaderboards
+and accounts. Flow State uses the same engine for something else: **typing
+whole books**, at your own pace.
 
 | | Monkeytype | Flow State |
 |---|---|---|
-| Texto | palavras aleatórias, citações, modos de tempo | **o seu livro** (PDF, TXT ou backup JSON) |
-| Unidade | um teste curto | **um parágrafo por vez**, numa página de 20 parágrafos (os digitados acima, os próximos abaixo) |
-| Erros | letras sobrando ficam na palavra | **estilo AgileFingers**: cada tecla consome um caractere; tecla errada no lugar do espaço marca o erro em vermelho no vão e o cursor segue |
-| Fim do parágrafo | o teste acaba sozinho | **o ↵ exige Enter**: depois da última palavra, o parágrafo espera você apertar Enter |
-| Resultado | tela de resultado | um carimbo discreto com o **ppm** ao lado do parágrafo; sem tela entre os parágrafos |
-| Pausas | não tem | **relógio de sessão** com aviso de pausa (padrão: 45 min digitando, 5 min de pausa; ajustável) |
-| Página | uma linha de texto | página de livro justificada, com rolagem livre pela roda do mouse e folheio com ← → |
-| Conta, ranking, anúncios, servidor | sim | **não**: tudo fica no seu aparelho |
-| Idioma | escolhido à mão | detectado ao importar o livro |
+| Text | random words, quotes, time modes | **your book** (PDF, TXT or JSON backup) |
+| Unit | a short test | **one paragraph at a time**, on a 20-paragraph page (typed ones above, next ones below) |
+| Errors | extra letters stay in the word | **AgileFingers style**: each key uses up one character; a wrong key in place of a space marks the error in red in the gap and the cursor moves on |
+| End of paragraph | the test ends by itself | **↵ needs Enter**: after the last word, the paragraph waits for you to press Enter |
+| Result | result screen | a discreet stamp with the **wpm** next to the paragraph; no screen between paragraphs |
+| Breaks | none | **session clock** with a break reminder (default: 45 min typing, 5 min break; adjustable) |
+| Page | one line of text | a justified book page, free scrolling with the mouse wheel and page flipping with ← → |
+| Accounts, leaderboards, ads, server | yes | **no**: everything stays on your device |
+| Book language | picked by hand | detected when the book is imported |
+| Interface language | English | **Portuguese or English** (🌐 icon) |
 
-### Layouts EPKL
+### Interface language
 
-No menu da esquerda, **layouts EPKL** abre um editor visual dos layouts do
-[EPKL](https://github.com/DreymaR/BigBagKbdTrixPKL): escolha um dos layouts
-prontos (Colemak-DH, Canary, Graphite, Boo e muitos outros), arraste teclas
-para trocá-las de lugar e clique numa tecla para escrever o que ela faz em cada
-camada (normal, Shift, AltGr, Extend 1 a 4). Ligando "usar este layout na
-digitação", o Flow State passa a digitar com ele, com tudo o que o EPKL faz:
-AltGr, teclas mortas, Extend, Compose, Repeat, PowerStrings, Shift fixo e
-tocar/segurar. Assim dá para treinar o layout no navegador antes de instalar.
+Flow State's interface is in **Portuguese** and **English**. The 🌐 icon in
+the left menu switches the language, and the choice is remembered. On the
+first visit, Flow State uses Portuguese if the browser is in Portuguese and
+English otherwise. Book text is never translated. The parts that come from
+Monkeytype (settings, themes, command line) stay in English, as in the
+original.
 
-Quando estiver bom, **baixar EPKL completo** entrega o Release oficial mais
-recente do EPKL, sem mudanças nos arquivos originais, mais:
+### EPKL layouts
 
-- `Layouts\_FlowState\<nome>\Layout.ini` (o seu layout, com imagens de ajuda);
-- `EPKL_Layouts_Override.ini`, que deixa o seu layout ativo (QWERTY como 2º,
-  se marcado);
-- `EPKL_Settings_Override.ini`, se você mudou alguma configuração;
-- `LEIA-ME_FlowState.txt`, com estes créditos e a lista de mudanças.
+In the left menu, **EPKL layouts** opens a visual editor for
+[EPKL](https://github.com/DreymaR/BigBagKbdTrixPKL) layouts: pick one of the
+ready-made layouts (Colemak-DH, Canary, Graphite, Boo and many more), drag keys
+to swap them and click a key to write what it does on each layer (normal,
+Shift, AltGr, Extend 1 to 4). Turning on "use this layout for typing" makes
+Flow State type with it, with everything EPKL does: AltGr, dead keys, Extend,
+Compose, Repeat, PowerStrings, sticky Shift and tap/hold. That way you can
+practice the layout in the browser before installing it.
 
-O site guarda uma cópia do Release oficial (o GitHub não deixa o navegador
-baixá-lo direto) e a atualiza toda semana pelo
-[`pages.yml`](.github/workflows/pages.yml). O motor que imita o EPKL fica em
-[`frontend/src/ts/epkl/`](frontend/src/ts/epkl/) e lê os próprios `.ini` do
-EPKL, empacotados por [`scripts/epkl-bundle.mjs`](scripts/epkl-bundle.mjs).
+When it feels right, **download full EPKL** gives you the latest official EPKL
+Release, with no changes to the original files, plus:
 
-Os modos do Monkeytype (words, time, quote, zen, custom), as citações, os
-desafios e o login foram removidos. Os temas, as fontes, os sons, o cursor e a
-maior parte das configurações continuam lá.
+- `Layouts\_FlowState\<name>\Layout.ini` (your layout, with help images);
+- `EPKL_Layouts_Override.ini`, which makes your layout active (QWERTY as the
+  2nd, if checked);
+- `EPKL_Settings_Override.ini`, if you changed any setting;
+- `README_FlowState.txt` (`LEIA-ME_FlowState.txt` with the interface in
+  Portuguese), with these credits and the list of changes.
 
-### Atalhos
+The site keeps a copy of the official Release (GitHub does not let the browser
+download it directly) and updates it every week through
+[`pages.yml`](.github/workflows/pages.yml). The engine that mimics EPKL lives in
+[`frontend/src/ts/epkl/`](frontend/src/ts/epkl/) and reads EPKL's own `.ini`
+files, packed by [`scripts/epkl-bundle.mjs`](scripts/epkl-bundle.mjs).
 
-| Tecla | O que faz |
+Monkeytype's modes (words, time, quote, zen, custom), quotes, challenges and
+login were removed. The themes, fonts, sounds, caret and most settings are
+still there.
+
+### Shortcuts
+
+| Key | What it does |
 |---|---|
-| Enter | conclui o parágrafo no fim; antes do fim, encerra ali (o resto conta como erro) |
-| Shift+Enter | pula o parágrafo (marcado como lido) |
-| Tab | recomeça o parágrafo; no início dele, volta ao anterior |
-| Backspace no início | volta ao parágrafo anterior |
-| ← → | folheiam as páginas do livro |
-| Roda do mouse | percorre a página |
+| Enter | finishes the paragraph at the end; before the end, stops it there (the rest counts as errors) |
+| Shift+Enter | skips the paragraph (marked as read) |
+| Tab | restarts the paragraph; at its start, goes back to the previous one |
+| Backspace at the start | goes back to the previous paragraph |
+| ← → | flip through the book's pages |
+| Mouse wheel | scrolls through the page |
 
-Cálculos: **ppm líquido** = caracteres das palavras certas ÷ 5 ÷ minutos;
-pausas de mais de 2 s entre teclas não contam como tempo; **precisão** = teclas
-certas ÷ teclas digitadas.
+Math: **net wpm** = characters of correct words ÷ 5 ÷ minutes; pauses of more
+than 2 s between keys don't count as time; **accuracy** = correct keys ÷ keys
+typed.
 
-## Para quem é
+## Who it is for
 
-- quem quer **ler e treinar digitação ao mesmo tempo**, com livros de verdade
-  em vez de palavras soltas;
-- estudantes e concurseiros que aprendem melhor **copiando o texto**;
-- quem treina digitação em **português** (acentos e cedilha) ou em outro idioma
-  com o livro que quiser;
-- quem gosta do visual limpo do Monkeytype, mas quer sessões longas e calmas,
-  com lembrete de pausa, sem ranking e sem conta.
+- people who want to **read and practice typing at the same time**, with real
+  books instead of loose words;
+- students who learn better by **copying the text**;
+- anyone practicing typing in **Portuguese** (accents and cedilla) or any other
+  language with the book they want;
+- people who like Monkeytype's clean look but want long, calm sessions, with a
+  break reminder, no leaderboard and no account.
 
-## Online ou no computador
+## Online or on your computer
 
-- **Online** (GitHub Pages): abra o link e importe um livro. Os livros e o
-  progresso ficam guardados **só no seu navegador** (IndexedDB), no aparelho
-  em que você estiver. Use "salvar backup" no painel de livros para levar o
-  progresso para outro aparelho.
-- **App para Windows** (Tauri): baixe o instalador nos
-  [Releases](https://github.com/MadCatAudioLab/flow-state/releases/latest) e
-  instale. Funciona **sem internet**. Os dados ficam em
-  `%APPDATA%\com.victornery.flowstate.mt\`. O instalador não é assinado, então
-  o Windows pode mostrar o aviso do SmartScreen: clique em "Mais informações" e
-  "Executar assim mesmo".
+- **Online** (GitHub Pages): open the link and import a book. Books and
+  progress are stored **only in your browser** (IndexedDB), on the device you
+  are using. Use "save backup" in the books panel to take your progress to
+  another device.
+- **Windows app** (Tauri): download the installer from
+  [Releases](https://github.com/MadCatAudioLab/flow-state/releases/latest) and
+  install it. It works **offline**. Data is kept in
+  `%APPDATA%\com.victornery.flowstate.mt\`. The installer is not signed, so
+  Windows may show the SmartScreen warning: click "More info" and "Run anyway".
 
-O backup em JSON funciona nas duas versões.
+The JSON backup works in both versions.
 
-## Desenvolvimento
+## Development
 
-Requisitos: Node 24 e pnpm 11 (o repositório é o monorepo do Monkeytype; só o
-`frontend` e o `desktop` são usados).
+Requirements: Node 24 and pnpm 11 (the repository is Monkeytype's monorepo;
+only `frontend` and `desktop` are used).
 
 ```sh
 pnpm install
-# site (a pasta frontend/dist)
+# site (the frontend/dist folder)
 RECAPTCHA_SITE_KEY=none BACKEND_URL=http://127.0.0.1:1 \
   pnpm exec turbo run build --filter @monkeytype/frontend --env-mode=loose
-# app para Windows (precisa de Rust e das Build Tools do Visual Studio)
+# Windows app (needs Rust and the Visual Studio Build Tools)
 cd desktop && npm install && npm run dist
 ```
 
-- `FLOWSTATE_BASE=/flow-state/` gera o site para uma subpasta (como no GitHub
-  Pages); sem ela, o site fica na raiz (é o que o app usa).
-- Código próprio do Flow State: `frontend/src/ts/flowstate/` (livros, PDF,
-  rodadas, armazenamento), `frontend/src/ts/components/pages/test/BookPage.tsx`,
-  `frontend/src/ts/components/layout/header/` e `desktop/` (Tauri).
-- A cada push na `main`, o site é publicado pelo workflow
-  [`pages.yml`](.github/workflows/pages.yml). Uma tag `vX.Y.Z` gera o instalador
-  e o release pelo [`desktop.yml`](.github/workflows/desktop.yml).
+- `FLOWSTATE_BASE=/flow-state/` builds the site for a subfolder (as on GitHub
+  Pages); without it, the site lives at the root (which is what the app uses).
+- Flow State's own code: `frontend/src/ts/flowstate/` (books, PDF, rounds,
+  storage, interface language), `frontend/src/ts/components/pages/test/BookPage.tsx`,
+  `frontend/src/ts/components/layout/header/` and `desktop/` (Tauri).
+- Translations: the code is written in Portuguese; the English texts are in
+  [`frontend/src/ts/flowstate/i18n-en.ts`](frontend/src/ts/flowstate/i18n-en.ts).
+  A new Portuguese text on screen needs its English line there.
+- On every push to `main`, the site is published by the
+  [`pages.yml`](.github/workflows/pages.yml) workflow. A `vX.Y.Z` tag builds the
+  installer and the release through [`desktop.yml`](.github/workflows/desktop.yml).
 
-## Licença
+## License
 
-[GPL-3.0](LICENSE), a mesma do Monkeytype.
-Copyright do código original © Miodec e contribuidores do Monkeytype.
-Modificações do Flow State © Victor Nery (MadCatAudioLab).
+[GPL-3.0](LICENSE), the same as Monkeytype.
+Original code copyright © Miodec and Monkeytype contributors.
+Flow State modifications © Victor Nery (MadCatAudioLab).
 
-Pela GPL, qualquer pessoa pode usar, estudar, modificar e redistribuir este
-código, desde que mantenha a mesma licença e os créditos.
+Under the GPL, anyone may use, study, modify and redistribute this code, as
+long as they keep the same license and the credits.

@@ -117,12 +117,15 @@ function Paragraph(props: {
         <Show
           when={!skipped()}
           fallback={
-            <span style={stampStyle(Books.getSkippedColor())}>lido · pulado</span>
+            <span data-i18n style={stampStyle(Books.getSkippedColor())}>
+              lido · pulado
+            </span>
           }
         >
           <Show when={stamp()}>
             {(st) => (
               <span
+                data-i18n
                 style={stampStyle(
                   st().missed ? "var(--error-color)" : "var(--sub-color)",
                 )}
@@ -242,7 +245,7 @@ export function BookPageAbove(): JSXElement {
                 class="text-main"
                 style={{ overflow: "hidden", "text-overflow": "ellipsis", "min-width": "4em" }}
               >
-                📖 {c().book.title}
+                📖 <span data-i18n-skip>{c().book.title}</span>
               </span>
               <span>
                 página {c().page + 1}/{c().pages} · parágrafo {c().p + 1}/

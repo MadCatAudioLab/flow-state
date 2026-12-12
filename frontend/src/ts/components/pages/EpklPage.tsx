@@ -79,9 +79,13 @@ import {
 } from "../../epkl/project";
 import { type EpklAction, EpklRuntime } from "../../epkl/runtime";
 import { FieldEditor } from "../../epkl/textedit";
+import { getLang } from "../../flowstate/i18n";
 import { cn } from "../../utils/cn";
 import { Fa } from "../common/Fa";
 import { H2 } from "../common/Headers";
+
+/** Nome automático do layout ("Meu Colemak-DH" / "My Colemak-DH"). */
+const myPrefix = (): string => (getLang() === "en" ? "My " : "Meu ");
 
 const DEFAULT_BASE = "Colemak/Cmk-eD/Cmk-eD_ISO_CurlAngle";
 
@@ -387,7 +391,8 @@ export function EpklPage(): JSXElement {
         const b = await loadBundle(BUNDLE_URL());
         setBundle(b);
         const p =
-          loadProject() ?? projectFromBase(b, DEFAULT_BASE, "Meu Colemak-DH");
+          loadProject() ??
+          projectFromBase(b, DEFAULT_BASE, `${myPrefix()}Colemak-DH`);
         setProject(p);
         setRelease((await getMirrorInfo()) ?? (await getLatestRelease()));
       } catch (e) {
@@ -471,9 +476,9 @@ export function EpklPage(): JSXElement {
     const fresh = projectFromBase(b, dir);
     // nome automático ("Meu ...") acompanha o layout; nome próprio fica
     fresh.name =
-      p !== undefined && !p.name.startsWith("Meu ")
+      p !== undefined && !/^(Meu|My) /.test(p.name)
         ? p.name
-        : `Meu ${fresh.name}`.slice(0, 40);
+        : `${myPrefix()}${fresh.name}`.slice(0, 40);
     if (p) fresh.qwertySecond = p.qwertySecond;
     commit(fresh);
     setSelected(undefined);
@@ -1103,7 +1108,6 @@ export function EpklPage(): JSXElement {
             <section class="grid gap-2 text-sm leading-relaxed">
               <H2 text="créditos e licença" fa={{ icon: "fa-heart" }} />
               <p>
-                O{" "}
                 <a
                   href={EPKL_REPO}
                   target="_blank"
