@@ -1,10 +1,6 @@
 // Flow State: aplica no teste o que o motor EPKL decidiu para cada tecla.
 
-import {
-  applyEpklActions,
-  getEpklRuntime,
-  toEpklEvent,
-} from "../../epkl/active";
+import { getEpklRuntime, toEpklEvent } from "../../epkl/active";
 import type { EpklAction } from "../../epkl/runtime";
 import { getInputElement, getInputElementValue } from "../input-element";
 import { onBeforeDelete } from "./before-delete";
@@ -26,15 +22,79 @@ export function emulateDelete(word: boolean, now: number): void {
   onDelete(inputType, now);
 }
 
-async function apply(actions: EpklAction[], now: number): Promise<void> {
-  await applyEpklActions(actions, {
-    text: async (ch) => emulateInsertText({ data: ch, now }),
-    backspace: (word) => emulateDelete(word, now),
-    enter: async () => emulateInsertText({ data: "\n", now }),
-    tab: async () => {
-      if (wordsHaveTab()) await emulateInsertText({ data: "\t", now });
-    },
+const KEY_NAMES: Record<string, [string, string]> = {
+  left: ["ArrowLeft", "ArrowLeft"],
+  right: ["ArrowRight", "ArrowRight"],
+  up: ["ArrowUp", "ArrowUp"],
+  down: ["ArrowDown", "ArrowDown"],
+  home: ["Home", "Home"],
+  end: ["End", "End"],
+  pgup: ["PageUp", "PageUp"],
+  pgdn: ["PageDown", "PageDown"],
+  esc: ["Escape", "Escape"],
+  del: ["Delete", "Delete"],
+  delete: ["Delete", "Delete"],
+  ins: ["Insert", "Insert"],
+  enter: ["Enter", "Enter"],
+  backspace: ["Backspace", "Backspace"],
+  tab: ["Tab", "Tab"],
+};
+
+let synthetic = false;
+
+/**
+ * Manda uma tecla sintética para o resto do Flow State (virar página, Enter
+ * que conclui o parágrafo, Esc...). Retorna true se alguém a tratou.
+ */
+function sendSynthetic(name: string, mods: string): boolean {
+  const k = KEY_NAMES[name.toLowerCase()];
+  if (k === undefined) return false;
+  const ev = new KeyboardEvent("keydown", {
+    key: k[0],
+    code: k[1],
+    ctrlKey: mods.includes("^"),
+    shiftKey: mods.includes("+"),
+    altKey: mods.includes("!"),
+    bubbles: true,
+    cancelable: true,
   });
+  synthetic = true;
+  try {
+    (document.activeElement ?? document.body).dispatchEvent(ev);
+  } finally {
+    synthetic = false;
+  }
+  return ev.defaultPrevented;
+}
+
+async function apply(actions: EpklAction[], now: number): Promise<void> {
+  for (const a of actions) {
+    switch (a.t) {
+      case "text":
+        for (const ch of a.s) await emulateInsertText({ data: ch, now });
+        break;
+      case "bs":
+        for (let i = 0; i < (a.n ?? 1); i++) {
+          if (!sendSynthetic("backspace", a.word === true ? "^" : "")) {
+            emulateDelete(a.word === true, now);
+          }
+        }
+        break;
+      case "enter":
+        if (!sendSynthetic("enter", a.shift === true ? "+" : "")) {
+          await emulateInsertText({ data: "\n", now });
+        }
+        break;
+      case "tab":
+        if (!sendSynthetic("tab", "") && wordsHaveTab()) {
+          await emulateInsertText({ data: "\t", now });
+        }
+        break;
+      case "key":
+        sendSynthetic(a.name, a.mods ?? "");
+        break;
+    }
+  }
 }
 
 /**
@@ -42,6 +102,7 @@ async function apply(actions: EpklAction[], now: number): Promise<void> {
  * (o resto do keydown não deve rodar).
  */
 export function epklKeydown(event: KeyboardEvent, now: number): boolean {
+  if (synthetic) return false;
   const rt = getEpklRuntime();
   if (!rt) return false;
   const res = rt.keyDown(toEpklEvent(event));
@@ -52,6 +113,7 @@ export function epklKeydown(event: KeyboardEvent, now: number): boolean {
 }
 
 export function epklKeyup(event: KeyboardEvent, now: number): boolean {
+  if (synthetic) return false;
   const rt = getEpklRuntime();
   if (!rt) return false;
   const res = rt.keyUp(toEpklEvent(event));

@@ -4,7 +4,13 @@
 // O que só existe no Windows (mouse, mídia, abrir programas) vira uma ação
 // "key" que o Flow State mostra mas não executa.
 
-import { type CompiledLayout, type KeyDef, deTag, isPrefix } from "./compile";
+import {
+  type CompiledLayout,
+  type KeyDef,
+  checkModName,
+  deTag,
+  isPrefix,
+} from "./compile";
 import { type IniFile, iniCSVs, iniRead, iniSect, keyVal, strEsc } from "./ini";
 import { SC_TO_CODE, US_CHARS, VK_SPECIAL } from "./keys";
 
@@ -280,13 +286,20 @@ export class EpklRuntime {
   }
 
   private altGrDown(): boolean {
-    return this.held.has("SC138") || this.modState.get("AltGr") === true;
+    return (
+      this.held.has("SC138") ||
+      this.modState.get("AltGr") === true ||
+      this.osm.some((o) => o.mod === "AltGr" || o.mod === "RAlt")
+    );
   }
 
   private ctrlDown(): boolean {
     if (this.altGrDown()) return this.held.has("SC11D");
     return (
-      this.ev?.ctrlKey === true || this.isHeld("Ctrl") || this.isHeld("LCtrl")
+      this.ev?.ctrlKey === true ||
+      this.isHeld("Ctrl") ||
+      this.isHeld("LCtrl") ||
+      this.isHeld("RCtrl")
     );
   }
 
@@ -324,13 +337,17 @@ export class EpklRuntime {
   // ---------------------------------------------------------- modifiers
 
   private setModifierState(mod: string, down: boolean, sc: string): void {
-    const sticky = this.lay.settings.stickyMods;
+    const sticky = new Set(
+      this.lay.settings.stickyMods.map((m) =>
+        checkModName(m, this.lay.hasAltGr),
+      ),
+    );
     if (down) {
       if (mod === "Extend") {
         this.extendDown();
         return;
       }
-      if (sticky.includes(mod) && !this.extendIsPressed()) {
+      if (sticky.has(mod) && !this.extendIsPressed()) {
         this.shiftTap = sc;
         return;
       }
@@ -341,7 +358,7 @@ export class EpklRuntime {
         this.extendUsed = false;
         return;
       }
-      if (this.shiftTap === sc && sticky.includes(mod)) {
+      if (this.shiftTap === sc && sticky.has(mod)) {
         // toque solto no Shift: vale para a próxima tecla (One-Shot)
         this.setOneShot(mod);
         this.shiftTap = undefined;
@@ -425,7 +442,21 @@ export class EpklRuntime {
     } else {
       state = this.capsState(def.ent2);
     }
-    if (state === "ent1") return false; // Ctrl+tecla: atalho do sistema
+    if (state === "ent1") {
+      // Ctrl+tecla: atalho do sistema. Com o Ctrl físico o navegador já faz;
+      // com Ctrl fixo (sticky) ou de Extend, manda o atalho daqui
+      if (this.ev?.ctrlKey === true) return false;
+      const m = /^VK([0-9A-F]{2})$/i.exec(def.ent1);
+      const code = m ? Number.parseInt(m[1] ?? "0", 16) : 0;
+      if (code < 0x30 || code > 0x5a) return false;
+      this.emit({
+        t: "key",
+        name: String.fromCharCode(code).toLowerCase(),
+        mods: `^${this.shiftDown() ? "+" : ""}`,
+      });
+      this.osmClearAll();
+      return true;
+    }
     if (this.modState.get("SwiSh") === true) state += 8;
     if (this.modState.get("FliCK") === true) state += 16;
 
@@ -526,7 +557,7 @@ export class EpklRuntime {
       if (this.shiftDown() && !pref.includes("+")) pref += "+";
       const m = /^(\S+)(?:\s+(\d+))?/.exec(xVal);
       const count = m?.[2] !== undefined ? Number.parseInt(m[2], 10) : 1;
-      this.sendKeyName(m?.[1] ?? xVal, pref, count, xVal);
+      this.sendKeyName(m?.[1] ?? xVal, pref, count);
     }
     for (const k of [...this.extMods.keys()]) {
       if (!this.held.has(k)) this.extMods.delete(k);
@@ -535,12 +566,7 @@ export class EpklRuntime {
   }
 
   /** Uma tecla por nome do AHK, com modificadores (^+!#). */
-  private sendKeyName(
-    rawName: string,
-    mods: string,
-    count: number,
-    label?: string,
-  ): void {
+  private sendKeyName(rawName: string, mods: string, count: number): void {
     const name = KEY_ALIASES[rawName.toLowerCase()] ?? rawName;
     if (this.dkStack.length > 0 && DK_END_KEYS.has(name)) {
       this.dkStack = [];
@@ -577,7 +603,7 @@ export class EpklRuntime {
             this.emitText(ch, true);
           } else {
             if (name === "Esc" || name === "Del") this.lastKeysNull();
-            this.emit({ t: "key", name: label ?? name, mods });
+            this.emit({ t: "key", name, mods });
           }
       }
     }

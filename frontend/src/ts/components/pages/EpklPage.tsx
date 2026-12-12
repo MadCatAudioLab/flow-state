@@ -53,6 +53,14 @@ import {
 import { iniRead } from "../../epkl/ini";
 import { CODE_TO_SC, scToQwName } from "../../epkl/keys";
 import {
+  type PaletteGroup,
+  type PaletteItem,
+  type Target,
+  applyPaletteItem,
+  isStickyKey,
+  paletteGroups,
+} from "../../epkl/palette";
+import {
   type EpklBundle,
   type EpklProject,
   compileProject,
@@ -64,6 +72,7 @@ import {
   saveProject,
 } from "../../epkl/project";
 import { type EpklAction, EpklRuntime } from "../../epkl/runtime";
+import { FieldEditor } from "../../epkl/textedit";
 import { cn } from "../../utils/cn";
 import { Fa } from "../common/Fa";
 import { H2 } from "../common/Headers";
@@ -116,6 +125,93 @@ const EXT_PRESETS = [
 
 type Mode = { t: "layer"; state: number } | { t: "ext"; lvl: number };
 
+const layerName = (m: Mode): string =>
+  m.t === "ext"
+    ? `Extend ${m.lvl}`
+    : (LAYERS.find((l) => l.state === m.state)?.label ?? "normal");
+
+function Palette(props: {
+  groups: PaletteGroup[];
+  selected: string | undefined;
+  layerName: string;
+  hint: string;
+  onPick: (item: PaletteItem, e: PointerEvent) => void;
+  onText: (t: string) => void;
+}): JSXElement {
+  const [tab, setTab] = createSignal("letras");
+  const [text, setText] = createSignal("");
+  const current = (): PaletteGroup | undefined =>
+    props.groups.find((g) => g.id === tab()) ?? props.groups[0];
+  return (
+    <section class="grid gap-2 rounded-lg bg-sub-alt p-3">
+      <div class="flex flex-wrap items-center gap-1 text-sm">
+        <For each={props.groups}>
+          {(g) => (
+            <button
+              type="button"
+              class={cn("rounded px-2 py-1", {
+                "bg-main text-bg": current()?.id === g.id,
+                "hover:text-text": current()?.id !== g.id,
+              })}
+              onClick={() => setTab(g.id)}
+            >
+              {g.name}
+            </button>
+          )}
+        </For>
+      </div>
+      <div class="flex flex-wrap gap-1">
+        <For each={current()?.items ?? []}>
+          {(item) => (
+            <button
+              type="button"
+              title={item.title ?? item.label}
+              class={cn(
+                "min-w-[2.6rem] touch-none rounded-md bg-bg px-2 py-2 text-center text-text select-none hover:bg-main hover:text-bg",
+                { "text-main": item.kind === "sticky" },
+              )}
+              onPointerDown={(e) => {
+                if (e.button !== 0) return;
+                e.preventDefault();
+                props.onPick(item, e);
+              }}
+            >
+              {item.label}
+            </button>
+          )}
+        </For>
+      </div>
+      <form
+        class="flex flex-wrap items-center gap-2 text-sm"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (text() !== "") props.onText(text());
+        }}
+      >
+        <input
+          class="min-w-[12rem] grow rounded bg-bg px-2 py-1 text-text"
+          placeholder="ou escreva um texto (vários caracteres, emoji, kaomoji…)"
+          value={text()}
+          onInput={(e) => setText(e.currentTarget.value)}
+        />
+        <button
+          type="submit"
+          class="rounded bg-bg px-3 py-1 hover:bg-main hover:text-bg"
+        >
+          pôr na tecla
+        </button>
+      </form>
+      <div class="text-sm">
+        {props.hint !== ""
+          ? props.hint
+          : props.selected !== undefined
+            ? `clique num item para pôr em ${props.selected} (camada ${props.layerName}), ou arraste o item até qualquer tecla`
+            : `escolha uma tecla no teclado e clique num item, ou arraste o item até a tecla (camada ${props.layerName})`}
+      </div>
+    </section>
+  );
+}
+
 export function EpklPage(): JSXElement {
   const [bundle, setBundle] = createSignal<EpklBundle>();
   const [error, setError] = createSignal("");
@@ -126,7 +222,6 @@ export function EpklPage(): JSXElement {
   const [selected, setSelected] = createSignal<string>();
   const [pressed, setPressed] = createSignal<Set<string>>(new Set());
   const [filter, setFilter] = createSignal("");
-  const [pickBase, setPickBase] = createSignal(DEFAULT_BASE);
   const [status, setStatus] = createSignal("");
   const [release, setRelease] = createSignal<ReleaseInfo>();
   const [tryText, setTryText] = createSignal("");
@@ -134,13 +229,53 @@ export function EpklPage(): JSXElement {
   // arrastar com mouse ou toque (pointer events, não o drag-and-drop do HTML)
   let dragStart: { x: number; y: number } | undefined;
   let dragMoved = false;
+  const [dragItem, setDragItem] = createSignal<PaletteItem>();
+  const [ghost, setGhost] = createSignal<{ x: number; y: number }>();
+  const [hint, setHint] = createSignal("");
   const onDragMove = (e: PointerEvent): void => {
-    if (dragStart === undefined || dragFrom() === undefined) return;
+    if (dragStart === undefined) return;
+    if (dragFrom() === undefined && dragItem() === undefined) return;
     if (Math.hypot(e.clientX - dragStart.x, e.clientY - dragStart.y) > 6) {
       dragMoved = true;
     }
+    if (dragItem() !== undefined && dragMoved) {
+      setGhost({ x: e.clientX, y: e.clientY });
+    }
+  };
+  const usePaletteItem = (sc: string | undefined, item: PaletteItem): void => {
+    if (sc === undefined) {
+      setHint(
+        "escolha uma tecla no teclado (clique nela) ou arraste o item até ela",
+      );
+      return;
+    }
+    const m = mode();
+    const target: Target =
+      m.t === "ext" ? { t: "ext", lvl: m.lvl } : { t: "layer", state: m.state };
+    const qw = qwOf(sc);
+    let msg = "";
+    edit((n, lay) => {
+      msg = applyPaletteItem(n, lay, qw, target, item);
+    });
+    setHint(msg);
+    setSelected(sc);
   };
   const onDragUp = (e: PointerEvent): void => {
+    const item = dragItem();
+    if (item !== undefined) {
+      setDragItem(undefined);
+      setGhost(undefined);
+      const moved = dragMoved;
+      dragStart = undefined;
+      if (!moved) {
+        usePaletteItem(selected(), item);
+        return;
+      }
+      const el = document.elementFromPoint(e.clientX, e.clientY);
+      const to = el?.closest<HTMLElement>("[data-sc]")?.dataset["sc"];
+      if (to !== undefined) usePaletteItem(to, item);
+      return;
+    }
     const from = dragFrom();
     setDragFrom(undefined);
     dragStart = undefined;
@@ -169,7 +304,6 @@ export function EpklPage(): JSXElement {
         setBundle(b);
         const p =
           loadProject() ?? projectFromBase(b, DEFAULT_BASE, "Meu Colemak-DH");
-        setPickBase(p.base);
         setProject(p);
         setRelease((await getMirrorInfo()) ?? (await getLatestRelease()));
       } catch (e) {
@@ -243,18 +377,14 @@ export function EpklPage(): JSXElement {
   const startFrom = (dir: string): void => {
     const b = bundle();
     const p = project();
-    if (!b) return;
-    if (
-      p &&
-      p.edited.length > 0 &&
-      !window.confirm(
-        "Começar de novo a partir deste layout? As suas mudanças atuais serão substituídas (dá para desfazer).",
-      )
-    ) {
-      return;
-    }
+    if (!b || p?.base === dir) return;
     if (p) setUndo((u) => [...u.slice(-49), JSON.stringify(p)]);
-    const fresh = projectFromBase(b, dir, p?.name);
+    const fresh = projectFromBase(b, dir);
+    // nome automático ("Meu ...") acompanha o layout; nome próprio fica
+    fresh.name =
+      p !== undefined && !p.name.startsWith("Meu ")
+        ? p.name
+        : `Meu ${fresh.name}`.slice(0, 40);
     if (p) fresh.qwertySecond = p.qwertySecond;
     commit(fresh);
     setSelected(undefined);
@@ -292,25 +422,28 @@ export function EpklPage(): JSXElement {
     time: performance.now(),
   });
 
+  let tryRef: HTMLTextAreaElement | undefined;
+  const field = new FieldEditor();
+  const [lastSpecial, setLastSpecial] = createSignal("");
   const applyTry = (actions: EpklAction[]): void => {
-    let t = tryText();
-    for (const a of actions) {
-      if (a.t === "text") {
-        t += a.s;
-      } else if (a.t === "bs") {
-        t =
-          a.word === true
-            ? t.replace(/(\S+\s*|\s+)$/u, "")
-            : Array.from(t)
-                .slice(0, -(a.n ?? 1))
-                .join("");
-      } else if (a.t === "enter") {
-        t += "\n";
-      } else if (a.t === "tab") {
-        t += "\t";
-      }
+    if (actions.length === 0) return;
+    const el = tryRef;
+    const s0 = {
+      value: tryText(),
+      start: el?.selectionStart ?? tryText().length,
+      end: el?.selectionEnd ?? tryText().length,
+    };
+    const other = actions.filter((a) => !FieldEditor.understands(a));
+    const last = other[other.length - 1];
+    if (last?.t === "key") {
+      setLastSpecial(`${last.mods}${last.name}`);
     }
-    setTryText(t);
+    const s1 = field.apply(s0, actions.filter(FieldEditor.understands));
+    setTryText(s1.value);
+    if (el) {
+      el.value = s1.value;
+      el.setSelectionRange(s1.start, s1.end);
+    }
   };
 
   const liveMode = (): void => {
@@ -436,7 +569,6 @@ export function EpklPage(): JSXElement {
       const cur = project();
       if (cur) setUndo((u) => [...u, JSON.stringify(cur)]);
       commit(p);
-      setPickBase(p.base);
     } catch (e) {
       setStatus(`Não deu para abrir o arquivo: ${String(e)}`);
     }
@@ -478,7 +610,7 @@ export function EpklPage(): JSXElement {
         {(p) => (
           <>
             <section class="grid gap-3">
-              <H2 text="ponto de partida" fa={{ icon: "fa-layer-group" }} />
+              <H2 text="layout" fa={{ icon: "fa-layer-group" }} />
               <div class="grid gap-3 md:grid-cols-[1fr_1fr]">
                 <div class="grid gap-2">
                   <input
@@ -488,10 +620,10 @@ export function EpklPage(): JSXElement {
                     onInput={(e) => setFilter(e.currentTarget.value)}
                   />
                   <select
-                    size={7}
+                    size={9}
                     class="rounded bg-sub-alt px-2 py-1 text-text"
-                    value={pickBase()}
-                    onChange={(e) => setPickBase(e.currentTarget.value)}
+                    value={p().base}
+                    onChange={(e) => startFrom(e.currentTarget.value)}
                   >
                     <For each={filtered()}>
                       {(l) => (
@@ -501,13 +633,11 @@ export function EpklPage(): JSXElement {
                       )}
                     </For>
                   </select>
-                  <button
-                    type="button"
-                    class="rounded bg-sub-alt px-3 py-2 text-text hover:bg-main hover:text-bg"
-                    onClick={() => startFrom(pickBase())}
-                  >
-                    começar deste layout
-                  </button>
+                  <div class="text-sm">
+                    clique num layout (ou use ↑ ↓ na lista) e o teclado abaixo
+                    muda na hora. Suas mudanças podem ser desfeitas com
+                    “desfazer”.
+                  </div>
                 </div>
                 <div class="grid content-start gap-3">
                   <label class="grid gap-1">
@@ -679,6 +809,12 @@ export function EpklPage(): JSXElement {
                             mode={mode()}
                             legend={legendFor}
                             edited={edited()}
+                            sticky={(() => {
+                              const lay = compiled();
+                              return (
+                                lay !== undefined && isStickyKey(p(), lay, qw())
+                              );
+                            })()}
                           />
                         </button>
                       );
@@ -690,6 +826,7 @@ export function EpklPage(): JSXElement {
               <textarea
                 class="min-h-[5rem] rounded bg-sub-alt p-3 font-mono text-text"
                 placeholder="teste rápido: clique aqui e digite com o layout (segure Shift, AltGr ou Caps para ver as camadas acima)"
+                ref={(el) => (tryRef = el)}
                 value={tryText()}
                 onKeyDown={onTryDown}
                 onKeyUp={onTryUp}
@@ -711,8 +848,40 @@ export function EpklPage(): JSXElement {
                 <Show when={runtime()?.pendingDeadKey()}>
                   {(dk) => <span>tecla morta: {dk()}</span>}
                 </Show>
+                <Show when={lastSpecial() !== ""}>
+                  <span title="teclas do Windows que o navegador não pode enviar (mídia, mouse, apps); no EPKL instalado elas funcionam">
+                    última tecla especial: {lastSpecial()}
+                  </span>
+                </Show>
               </div>
             </section>
+
+            <Palette
+              groups={paletteGroups(compiled(), runtime())}
+              selected={
+                selected() !== undefined ? qwOf(selected() ?? "") : undefined
+              }
+              layerName={layerName(mode())}
+              hint={hint()}
+              onPick={(item, e) => {
+                dragStart = { x: e.clientX, y: e.clientY };
+                dragMoved = false;
+                setDragItem(item);
+              }}
+              onText={(t) =>
+                usePaletteItem(selected(), { label: t, kind: "text", value: t })
+              }
+            />
+            <Show when={ghost()}>
+              {(g) => (
+                <div
+                  class="pointer-events-none fixed z-50 rounded bg-main px-2 py-1 text-bg shadow-lg"
+                  style={{ left: `${g().x + 8}px`, top: `${g().y + 8}px` }}
+                >
+                  {dragItem()?.label}
+                </div>
+              )}
+            </Show>
 
             <Show when={selected()}>
               {(sc) => (
@@ -863,6 +1032,7 @@ function KeyFace(props: {
   mode: Mode;
   legend: (sc: string, m: Mode) => Legend;
   edited: boolean;
+  sticky: boolean;
 }): JSXElement {
   const big = (): Legend => props.legend(props.k.sc, props.mode);
   const small = (): Legend | undefined => {
@@ -898,6 +1068,7 @@ function KeyFace(props: {
         {big().text !== "" ? big().text : (props.k.label ?? "")}
       </div>
       <div class="h-[0.65rem] shrink-0 text-right text-[0.65rem] leading-none text-main">
+        {props.sticky ? "fixo " : ""}
         {props.edited ? "•" : ""}
       </div>
     </>
