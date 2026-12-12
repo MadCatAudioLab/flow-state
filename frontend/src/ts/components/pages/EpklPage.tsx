@@ -314,9 +314,16 @@ export function EpklPage(): JSXElement {
     })();
   });
 
+  // layout escolhido na lista, só para ver (o projeto muda com "aplicar")
+  const [preview, setPreview] = createSignal<string>();
+  const previewProject = createMemo<EpklProject | undefined>(() => {
+    const b = bundle();
+    const dir = preview();
+    return b && dir !== undefined ? projectFromBase(b, dir) : undefined;
+  });
   const compiled = createMemo<CompiledLayout | undefined>(() => {
     const b = bundle();
-    const p = project();
+    const p = previewProject() ?? project();
     if (!b || !p) return undefined;
     return compileProject(b, p);
   });
@@ -350,6 +357,12 @@ export function EpklPage(): JSXElement {
 
   /** Muda o projeto (com desfazer) e salva. */
   const edit = (fn: (p: EpklProject, lay: CompiledLayout) => void): void => {
+    if (preview() !== undefined) {
+      setHint(
+        "você está só vendo outro layout: aplique-o ou volte ao seu antes de mudar teclas",
+      );
+      return;
+    }
     const p = project();
     const lay = compiled();
     if (!p || !lay) return;
@@ -622,8 +635,11 @@ export function EpklPage(): JSXElement {
                   <select
                     size={9}
                     class="rounded bg-sub-alt px-2 py-1 text-text"
-                    value={p().base}
-                    onChange={(e) => startFrom(e.currentTarget.value)}
+                    value={preview() ?? p().base}
+                    onChange={(e) => {
+                      const dir = e.currentTarget.value;
+                      setPreview(dir === p().base ? undefined : dir);
+                    }}
                   >
                     <For each={filtered()}>
                       {(l) => (
@@ -633,11 +649,40 @@ export function EpklPage(): JSXElement {
                       )}
                     </For>
                   </select>
-                  <div class="text-sm">
-                    clique num layout (ou use ↑ ↓ na lista) e o teclado abaixo
-                    muda na hora. Suas mudanças podem ser desfeitas com
-                    “desfazer”.
-                  </div>
+                  <Show
+                    when={preview()}
+                    fallback={
+                      <div class="text-sm">
+                        clique num layout (ou use ↑ ↓ na lista) para vê-lo no
+                        teclado abaixo; nada muda até você aplicar.
+                      </div>
+                    }
+                  >
+                    {(dir) => (
+                      <div class="flex flex-wrap items-center gap-2 text-sm">
+                        <span>
+                          vendo <span class="text-text">{dir()}</span>
+                        </span>
+                        <button
+                          type="button"
+                          class="rounded bg-main px-3 py-1 text-bg"
+                          onClick={() => {
+                            startFrom(dir());
+                            setPreview(undefined);
+                          }}
+                        >
+                          aplicar
+                        </button>
+                        <button
+                          type="button"
+                          class="rounded bg-sub-alt px-3 py-1 hover:text-text"
+                          onClick={() => setPreview(undefined)}
+                        >
+                          voltar ao meu layout
+                        </button>
+                      </div>
+                    )}
+                  </Show>
                 </div>
                 <div class="grid content-start gap-3">
                   <label class="grid gap-1">
@@ -672,20 +717,27 @@ export function EpklPage(): JSXElement {
                       alterna)
                     </span>
                   </label>
-                  <label class="flex items-center gap-2 text-text">
-                    <input
-                      type="checkbox"
-                      checked={getEpklOn()}
-                      onChange={(e) =>
-                        void setEpklTyping(
-                          e.currentTarget.checked,
-                          p(),
-                          bundle(),
-                        )
-                      }
-                    />
-                    <span>usar este layout na digitação do Flow State</span>
-                  </label>
+                  <Show
+                    when={getEpklOn()}
+                    fallback={
+                      <button
+                        type="button"
+                        class="rounded bg-main px-3 py-2 text-bg"
+                        onClick={() => void setEpklTyping(true, p(), bundle())}
+                      >
+                        usar este layout na digitação do Flow State
+                      </button>
+                    }
+                  >
+                    <button
+                      type="button"
+                      class="rounded bg-error px-3 py-2 text-bg"
+                      title="para de interceptar o teclado (o rodapé também tem este botão)"
+                      onClick={() => void setEpklTyping(false)}
+                    >
+                      release: voltar ao teclado normal
+                    </button>
+                  </Show>
                   <Show when={getEpklOn()}>
                     <div class="text-sm">
                       Ligado: no teste do Flow State as teclas passam por este
