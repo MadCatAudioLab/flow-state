@@ -6,6 +6,8 @@ import {
   compileProject,
   projectFromBase,
 } from "../../src/ts/epkl/project";
+import { swapExtend } from "../../src/ts/epkl/edit";
+import { scToQwName } from "../../src/ts/epkl/keys";
 import { applyPaletteItem, isStickyKey } from "../../src/ts/epkl/palette";
 import { EpklRuntime } from "../../src/ts/epkl/runtime";
 import { FieldEditor } from "../../src/ts/epkl/textedit";
@@ -26,6 +28,37 @@ const ev = (
   metaKey: false,
   capsLock: false,
   time: (t += 50),
+});
+
+describe("drag", () => {
+  it("swaps two keys' functions on an Extend layer", () => {
+    const p = projectFromBase(
+      bundle,
+      "Colemak/Cmk-eD/Cmk-eD_ISO_CurlAngle",
+      "X",
+    );
+    const lay = compileProject(bundle, p);
+    const ext = (l: typeof lay, sc: string): string | undefined =>
+      l.extend.get(sc)?.[1]?.entry;
+    const scs = [...lay.extend.keys()].filter(
+      (sc) => (ext(lay, sc) ?? "") !== "",
+    );
+    const a = scs[0] ?? "";
+    const b = scs.find((sc) => ext(lay, sc) !== ext(lay, a)) ?? "";
+    expect(b).not.toBe("");
+    const ea = ext(lay, a);
+    const eb = ext(lay, b);
+    swapExtend(
+      p,
+      lay,
+      { sc: a, qw: scToQwName(lay.klm, a) },
+      { sc: b, qw: scToQwName(lay.klm, b) },
+      1,
+    );
+    const after = compileProject(bundle, p);
+    expect(ext(after, a)).toBe(eb);
+    expect(ext(after, b)).toBe(ea);
+  });
 });
 
 describe("palette", () => {

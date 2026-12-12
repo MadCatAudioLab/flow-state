@@ -202,6 +202,7 @@ export const EN: Record<string, string> = {
   teclado: "keyboard",
   layout: "layout",
   "arrastar troca a tecla inteira": "dragging swaps the whole key",
+  "arrastar troca as funções do Extend": "dragging swaps the Extend functions",
   "teste rápido: clique aqui e digite com o layout (segure Shift, AltGr ou Caps para ver as camadas acima)":
     "quick test: click here and type with the layout (hold Shift, AltGr or Caps to see the layers above)",
   "limpar o teste": "clear the test",

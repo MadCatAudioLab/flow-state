@@ -289,6 +289,21 @@ export function swapKeys(
   }
 }
 
+/** Troca o que duas teclas fazem na camada Extend `lvl` (1..4). */
+export function swapExtend(
+  p: EpklProject,
+  lay: CompiledLayout,
+  a: { sc: string; qw: string },
+  b: { sc: string; qw: string },
+  lvl: number,
+): void {
+  if (a.qw === b.qw) return;
+  const va = lay.extend.get(a.sc)?.[lvl]?.entry ?? "";
+  const vb = lay.extend.get(b.sc)?.[lvl]?.entry ?? "";
+  setExtend(p, lay, a.qw, lvl, vb);
+  setExtend(p, lay, b.qw, lvl, va);
+}
+
 /** Muda a camada Extend `lvl` (1..4) de uma tecla. "" apaga a mudança. */
 export function setExtend(
   p: EpklProject,

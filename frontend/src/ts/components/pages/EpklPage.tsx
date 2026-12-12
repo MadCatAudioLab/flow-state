@@ -54,6 +54,7 @@ import {
   setSetting,
   setStateEntry,
   stateColumn,
+  swapExtend,
   swapKeys,
 } from "../../epkl/edit";
 import { iniRead } from "../../epkl/ini";
@@ -374,7 +375,15 @@ export function EpklPage(): JSXElement {
     const m = mode();
     const a = qwOf(from);
     const b = qwOf(to);
-    const layer = dragWhole() || m.t === "ext" ? undefined : m.state;
+    if (m.t === "ext") {
+      // no Extend, troca as funções das duas teclas nessa camada
+      edit((n, lay) =>
+        swapExtend(n, lay, { sc: from, qw: a }, { sc: to, qw: b }, m.lvl),
+      );
+      setSelected(to);
+      return;
+    }
+    const layer = dragWhole() ? undefined : m.state;
     edit((n, lay) => swapKeys(n, lay, a, b, layer));
     setSelected(to);
   };
@@ -870,14 +879,23 @@ export function EpklPage(): JSXElement {
                   )}
                 </For>
                 <span class="grow"></span>
-                <label class="flex items-center gap-1">
-                  <input
-                    type="checkbox"
-                    checked={dragWhole()}
-                    onChange={(e) => setDragWhole(e.currentTarget.checked)}
-                  />
-                  arrastar troca a tecla inteira
-                </label>
+                <Show
+                  when={mode().t !== "ext"}
+                  fallback={
+                    <span class="text-sm">
+                      arrastar troca as funções do Extend
+                    </span>
+                  }
+                >
+                  <label class="flex items-center gap-1">
+                    <input
+                      type="checkbox"
+                      checked={dragWhole()}
+                      onChange={(e) => setDragWhole(e.currentTarget.checked)}
+                    />
+                    arrastar troca a tecla inteira
+                  </label>
+                </Show>
                 <button
                   type="button"
                   class="rounded bg-sub-alt px-2 py-1"
