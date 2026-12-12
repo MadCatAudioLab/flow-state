@@ -185,6 +185,11 @@ export const EN: Record<string, string> = {
     "click a variant to see it on the keyboard below; nothing changes until you apply it.",
   aplicar: "apply",
   "voltar ao meu layout": "back to my layout",
+  "resetar o editor": "reset the editor",
+  "apaga o layout guardado neste navegador e volta ao padrão":
+    "deletes the layout saved in this browser and goes back to the default",
+  "Resetar o editor? Apaga o layout guardado neste navegador e volta ao Colemak-DH padrão. Exporte o projeto antes se quiser guardar.":
+    "Reset the editor? This deletes the layout saved in this browser and goes back to the default Colemak-DH. Export the project first if you want to keep it.",
   "nome do seu layout": "your layout's name",
   "partiu de": "based on",
   "· teclado": "· keyboard",

@@ -77,6 +77,7 @@ import {
   type EpklProject,
   compileProject,
   loadBundle,
+  clearProject,
   loadProject,
   projectFiles,
   projectFromBase,
@@ -474,6 +475,26 @@ export function EpklPage(): JSXElement {
     if (getEpklOn() && b) useCompiled(compileProject(b, next));
   };
 
+  const doReset = async (): Promise<void> => {
+    const b = bundle();
+    if (!b) return;
+    if (
+      !confirm(
+        "Resetar o editor? Apaga o layout guardado neste navegador e volta ao Colemak-DH padrão. Exporte o projeto antes se quiser guardar.",
+      )
+    ) {
+      return;
+    }
+    if (getEpklOn()) await setEpklTyping(false);
+    clearProject();
+    setUndo([]);
+    setSelected(undefined);
+    setMode({ t: "layer", state: 0 });
+    setTryText("");
+    setStatus("");
+    setProject(projectFromBase(b, DEFAULT_BASE, `${myPrefix()}Colemak-DH`));
+  };
+
   const doUndo = (): void => {
     const u = undo();
     const last = u[u.length - 1];
@@ -825,6 +846,14 @@ export function EpklPage(): JSXElement {
                       release: voltar ao teclado normal
                     </button>
                   </Show>
+                  <button
+                    type="button"
+                    class="rounded bg-sub-alt px-3 py-2 text-sub hover:text-text"
+                    title="apaga o layout guardado neste navegador e volta ao padrão"
+                    onClick={() => void doReset()}
+                  >
+                    <Fa icon="fa-undo-alt" /> resetar o editor
+                  </button>
                   <Show when={getEpklOn()}>
                     <div class="text-sm">
                       Ligado: no teste do Flow State as teclas passam por este

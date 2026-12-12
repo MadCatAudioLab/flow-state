@@ -356,6 +356,16 @@ export function loadProject(): EpklProject | undefined {
   }
 }
 
+/** Apaga o layout guardado neste navegador (o botão de resetar). */
+export function clearProject(): void {
+  try {
+    localStorage.removeItem(LS_KEY);
+    localStorage.removeItem(LS_ACTIVE);
+  } catch {
+    // ignora
+  }
+}
+
 export function isEpklActive(): boolean {
   return localStorage.getItem(LS_ACTIVE) === "1";
 }
