@@ -383,9 +383,7 @@ export function EpklPage(): JSXElement {
     const b = qwOf(to);
     if (m.t === "ext") {
       // no Extend, troca as funções das duas teclas nessa camada
-      edit((n, lay) =>
-        swapExtend(n, lay, { sc: from, qw: a }, { sc: to, qw: b }, m.lvl),
-      );
+      edit((n, lay) => swapExtend(n, lay, from, to, m.lvl));
       setSelected(to);
       return;
     }
@@ -1578,8 +1576,8 @@ function KeyPanel(props: {
                     placeholder="nada"
                     onChange={(e) => {
                       const v = e.currentTarget.value.trim();
-                      const qw = props.qw;
-                      props.edit((n, lay) => setExtend(n, lay, qw, lvl, v));
+                      const sc = props.sc;
+                      props.edit((n, lay) => setExtend(n, lay, sc, lvl, v));
                     }}
                   />
                   <select
@@ -1587,9 +1585,9 @@ function KeyPanel(props: {
                     value=""
                     onChange={(e) => {
                       const v = e.currentTarget.value;
-                      const qw = props.qw;
+                      const sc = props.sc;
                       if (v !== "") {
-                        props.edit((n, lay) => setExtend(n, lay, qw, lvl, v));
+                        props.edit((n, lay) => setExtend(n, lay, sc, lvl, v));
                       }
                       e.currentTarget.value = "";
                     }}

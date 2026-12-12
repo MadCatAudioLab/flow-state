@@ -7,7 +7,6 @@ import {
   projectFromBase,
 } from "../../src/ts/epkl/project";
 import { swapExtend } from "../../src/ts/epkl/edit";
-import { scToQwName } from "../../src/ts/epkl/keys";
 import { applyPaletteItem, isStickyKey } from "../../src/ts/epkl/palette";
 import { EpklRuntime } from "../../src/ts/epkl/runtime";
 import { FieldEditor } from "../../src/ts/epkl/textedit";
@@ -48,16 +47,32 @@ describe("drag", () => {
     expect(b).not.toBe("");
     const ea = ext(lay, a);
     const eb = ext(lay, b);
-    swapExtend(
-      p,
-      lay,
-      { sc: a, qw: scToQwName(lay.klm, a) },
-      { sc: b, qw: scToQwName(lay.klm, b) },
-      1,
-    );
+    swapExtend(p, lay, a, b, 1);
     const after = compileProject(bundle, p);
     expect(ext(after, a)).toBe(eb);
     expect(ext(after, b)).toBe(ea);
+  });
+
+  it("swaps ^x and ^c when the Extend layer is remapped (hard layer)", () => {
+    const p = projectFromBase(
+      bundle,
+      "Colemak/Cmk-eD/Cmk-eD_ISO_CurlAngle",
+      "X",
+    );
+    const lay = compileProject(bundle, p);
+    const ext = (l: typeof lay, sc: string): string | undefined =>
+      l.extend.get(sc)?.[1]?.entry;
+    const x = [...lay.extend.keys()].find((sc) => ext(lay, sc) === "β^x");
+    const c = [...lay.extend.keys()].find((sc) => ext(lay, sc) === "β^c");
+    expect([x !== undefined, c !== undefined]).toEqual([true, true]);
+    swapExtend(p, lay, x ?? "", c ?? "", 1);
+    const after = compileProject(bundle, p);
+    expect(ext(after, x ?? "")).toBe("β^c");
+    expect(ext(after, c ?? "")).toBe("β^x");
+    for (const sc of lay.extend.keys()) {
+      if (sc === x || sc === c) continue;
+      expect([sc, ext(after, sc)]).toEqual([sc, ext(lay, sc)]);
+    }
   });
 });
 

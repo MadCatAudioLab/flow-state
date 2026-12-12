@@ -5,6 +5,7 @@
 import type { CompiledLayout } from "./compile";
 import { isPrefix } from "./compile";
 import { keyVal } from "./ini";
+import { scToQwName } from "./keys";
 import type { EpklProject } from "./project";
 
 /** Índices das colunas de estado na linha: estado -> coluna. */
@@ -293,25 +294,27 @@ export function swapKeys(
 export function swapExtend(
   p: EpklProject,
   lay: CompiledLayout,
-  a: { sc: string; qw: string },
-  b: { sc: string; qw: string },
+  a: string,
+  b: string,
   lvl: number,
 ): void {
-  if (a.qw === b.qw) return;
-  const va = lay.extend.get(a.sc)?.[lvl]?.entry ?? "";
-  const vb = lay.extend.get(b.sc)?.[lvl]?.entry ?? "";
-  setExtend(p, lay, a.qw, lvl, vb);
-  setExtend(p, lay, b.qw, lvl, va);
+  if (a === b) return;
+  const va = lay.extend.get(a)?.[lvl]?.entry ?? "";
+  const vb = lay.extend.get(b)?.[lvl]?.entry ?? "";
+  setExtend(p, lay, a, lvl, vb);
+  setExtend(p, lay, b, lvl, va);
 }
 
-/** Muda a camada Extend `lvl` (1..4) de uma tecla. "" apaga a mudança. */
+/** Muda a camada Extend `lvl` (1..4) da tecla física `sc`. "" desativa. */
 export function setExtend(
   p: EpklProject,
   lay: CompiledLayout,
-  qw: string,
+  sc: string,
   lvl: number,
   value: string,
 ): void {
+  const qw = lay.extKeyName(sc, lvl);
+  const mark = `ext:${scToQwName(lay.klm, sc)}`;
   const sect = lay.extSections[lvl - 1];
   if (sect === undefined || sect === "") return;
   const key =
@@ -325,7 +328,7 @@ export function setExtend(
   // "--" desativa a tecla nessa camada (sem cair no Extend padrão)
   rows.unshift(`${qw.padEnd(5, " ")} = ${value === "" ? "--" : value}`);
   p.sections[key] = rows;
-  if (!p.edited.includes(`ext:${qw}`)) p.edited.push(`ext:${qw}`);
+  if (!p.edited.includes(mark)) p.edited.push(mark);
 }
 
 function without(

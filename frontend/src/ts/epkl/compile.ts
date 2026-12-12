@@ -18,6 +18,7 @@ import {
   readKlm,
   readSetting,
   vkFromName,
+  scToQwName,
 } from "./keys";
 
 /** Os arquivos do EPKL por caminho relativo à pasta do EPKL. */
@@ -120,6 +121,8 @@ export type CompiledLayout = {
   extReturnTo: number[];
   /** nomes das seções de cada camada Extend (ext1..ext4) */
   extSections: string[];
+  /** nome da tecla (QW_…) a escrever na seção Extend `lvl` para mexer na tecla física `sc` */
+  extKeyName: (sc: string, lvl: number) => string;
   dkNames: Map<string, string>;
   dkStack: IniFile[];
   cmpStack: IniFile[];
@@ -553,10 +556,23 @@ export function compileLayout(
   const extend = new Map<string, (ExtEntry | undefined)[]>();
   let extReturnTo = [1, 2, 3, 4];
   const extSections = [1, 2, 3, 4].map((n) => iniRead(extStack, `ext${n}`));
+  const hard = iniRead(extStack, "extHardLayers", "1/1/1/1")
+    .split("/")
+    .map((s) => s.trim() === "1");
+  // a seção Extend usa nomes QW que passam por mapSC_extend (camada "hard")
+  // ou mapSC_layout; para editar a tecla física `sc`, acha a origem do remap
+  const extKeyName = (sc: string, lvl: number): string => {
+    const map = hard[lvl - 1] ? scMapExt : scMapLay;
+    let src = sc;
+    for (const [from, to] of map) {
+      if (to === sc) {
+        src = from;
+        break;
+      }
+    }
+    return scToQwName(klm, src);
+  };
   if (extendKey) {
-    const hard = iniRead(extStack, "extHardLayers", "1/1/1/1")
-      .split("/")
-      .map((s) => s.trim() === "1");
     const extTaken = new Set<string>();
     for (const file of extStack) {
       for (let n = 1; n <= 4; n++) {
@@ -631,6 +647,7 @@ export function compileLayout(
     extend,
     extReturnTo,
     extSections,
+    extKeyName,
     dkNames,
     dkStack,
     cmpStack,
