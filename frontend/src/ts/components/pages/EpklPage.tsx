@@ -1161,36 +1161,60 @@ function KeyFace(props: {
     const other = st === 0 ? 1 : st === 1 ? 0 : st === 6 ? 7 : 6;
     return props.legend(props.k.sc, { t: "layer", state: other });
   };
+  const shown = (): string =>
+    big().text !== "" ? big().text : (props.k.label ?? "");
   const altgr = (): Legend | undefined =>
     props.mode.t === "layer" && props.mode.state < 2
       ? props.legend(props.k.sc, { t: "layer", state: 6 })
       : undefined;
   return (
     <>
-      <div class="flex shrink-0 justify-between gap-1 text-[0.65rem] text-sub">
+      {/* tudo posicionado dentro da tecla: nada empurra nada para fora */}
+      <div class="absolute inset-x-1 top-0.5 flex justify-between gap-1 text-[0.6rem] leading-tight text-sub">
         <span class="truncate">{small()?.text ?? ""}</span>
-        <span class="truncate" title="AltGr">
-          {altgr()?.text ?? ""}
-        </span>
+        <Show
+          when={props.sticky}
+          fallback={
+            <span class="truncate" title="AltGr">
+              {altgr()?.text ?? ""}
+            </span>
+          }
+        >
+          <span
+            class="shrink-0 rounded bg-main px-0.5 text-bg"
+            title="sticky: tocar sozinho vale para a próxima tecla"
+          >
+            fixo
+          </span>
+        </Show>
       </div>
       <div
-        class={cn("min-h-[1.1em] shrink-0 truncate text-center text-lg", {
-          "text-error": big().kind === "dk",
-          "text-sm text-main":
-            big().kind === "cmd" ||
-            big().kind === "text" ||
-            big().kind === "mod",
-          "text-main": big().kind === "compose",
-          "text-sub": big().kind === "sys",
-        })}
+        class={cn(
+          "absolute inset-x-1 top-1/2 -translate-y-[35%] truncate text-center leading-tight",
+          {
+            "text-lg": Array.from(shown()).length <= 3,
+            "text-sm": Array.from(shown()).length > 3,
+            "text-error": big().kind === "dk",
+            "text-main":
+              big().kind === "cmd" ||
+              big().kind === "text" ||
+              big().kind === "mod" ||
+              big().kind === "compose",
+            "text-sub": big().kind === "sys",
+          },
+        )}
         title={big().title}
       >
-        {big().text !== "" ? big().text : (props.k.label ?? "")}
+        {shown()}
       </div>
-      <div class="h-[0.65rem] shrink-0 text-right text-[0.65rem] leading-none text-main">
-        {props.sticky ? "fixo " : ""}
-        {props.edited ? "•" : ""}
-      </div>
+      <Show when={props.edited}>
+        <div
+          class="absolute right-1 bottom-0.5 text-[0.6rem] leading-none text-main"
+          title="mudada por você"
+        >
+          •
+        </div>
+      </Show>
     </>
   );
 }

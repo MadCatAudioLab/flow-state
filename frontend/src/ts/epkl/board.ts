@@ -253,6 +253,16 @@ export function extendLegend(
     tab: "Tab",
     capslock: "⇪",
   };
+  // texto enviado (→ % $): mostra o próprio texto
+  const sent = /^[→%$§]\s*(.*)$/u.exec(e.entry);
+  if (sent) {
+    const t = Array.from(sent[1] ?? "");
+    return {
+      text: t.length > 6 ? `${t.slice(0, 5).join("")}…` : t.join(""),
+      kind: "text",
+      title: e.entry,
+    };
+  }
   const name = e.entry.split(/\s+/)[0] ?? e.entry;
   const s = short[name.toLowerCase()];
   if (s !== undefined) return { text: s, kind: "cmd", title: e.entry };
