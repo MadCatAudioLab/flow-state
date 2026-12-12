@@ -276,19 +276,12 @@ export function applyPaletteItem(
   if (item.kind === "sticky") {
     const own = keyModName(p, qw);
     const mod = own || defaultModOf(lay, qw);
-    if (mod === "" || /^extend$/i.test(mod)) {
-      return "o sticky só vale para Shift, Ctrl, Alt, AltGr e Win";
+    if (!canBeSticky(mod)) {
+      return "o sticky só vale para Shift, Ctrl, Alt, Win e Extend";
     }
     // o EPKL só faz sticky em teclas mapeadas como modificador
     if (own === "") setKeyKind(p, lay, qw, { kind: "mod", mod });
-    const cur = (p.settings["stickyMods"] ?? lay.settings.stickyMods.join(","))
-      .split(",")
-      .map((s) => s.trim())
-      .filter((s) => s !== "" && s !== "--");
-    const norm = normMod(mod);
-    const has = cur.some((m) => normMod(m) === norm);
-    const next = has ? cur.filter((m) => normMod(m) !== norm) : [...cur, norm];
-    setSetting(p, "stickyMods", next.length === 0 ? "--" : next.join(","));
+    setSticky(p, lay, mod, !stickyList(p, lay).includes(normMod(mod)));
     return "";
   }
   if (target.t === "ext") {
@@ -434,4 +427,90 @@ export function isStickyKey(
     .split(",")
     .map((s) => normMod(s));
   return cur.includes(normMod(mod));
+}
+
+/** O EPKL faz One-Shot (sticky) nestes; AltGr e Caps Lock não. */
+function canBeSticky(mod: string): boolean {
+  return (
+    /^([LR]?(Shift|Ctrl|Alt|Win)|Extend|SwiSh|FliCK)$/i.test(mod) &&
+    !/^RAlt$/i.test(mod)
+  );
+}
+
+function stickyList(p: EpklProject, lay: CompiledLayout): string[] {
+  return (p.settings["stickyMods"] ?? lay.settings.stickyMods.join(","))
+    .split(",")
+    .map((s) => s.trim())
+    .filter((s) => s !== "" && s !== "--")
+    .map(normMod);
+}
+
+function setSticky(
+  p: EpklProject,
+  lay: CompiledLayout,
+  mod: string,
+  on: boolean,
+): void {
+  const norm = normMod(mod);
+  const cur = stickyList(p, lay).filter((m) => m !== norm);
+  const next = on ? [...cur, norm] : cur;
+  setSetting(p, "stickyMods", next.length === 0 ? "--" : next.join(","));
+}
+
+/** Como um modificador funciona: segurar, um toque, tocar/segurar ou trava. */
+export type ModBehavior = "hold" | "oneshot" | "tom" | "lock";
+
+export function modBehavior(
+  p: EpklProject,
+  lay: CompiledLayout,
+  qw: string,
+): ModBehavior | undefined {
+  const e = entriesOf(p, qw);
+  const sc = keyToSc(lay.klm, qw);
+  const def = sc !== undefined ? lay.keys.get(sc) : undefined;
+  if (def?.tom !== undefined) return "tom";
+  if (def?.ent2 !== -1 && !/^modifier$/i.test(e?.[1] ?? "")) return undefined;
+  const mod = keyModName(p, qw) || (def?.ent1 ?? "");
+  if (/^CapsLock$/i.test(mod)) return "lock";
+  return stickyList(p, lay).includes(normMod(mod)) ? "oneshot" : "hold";
+}
+
+/**
+ * Muda como o modificador `mod` funciona nesta tecla. Retorna um aviso
+ * quando o EPKL não faz isso (ou "").
+ */
+export function setModBehavior(
+  p: EpklProject,
+  lay: CompiledLayout,
+  qw: string,
+  mod: string,
+  b: ModBehavior,
+): string {
+  const isShift = /^[LR]?Shift$/i.test(mod);
+  switch (b) {
+    case "hold":
+      setKeyKind(p, lay, qw, { kind: "mod", mod });
+      if (canBeSticky(mod)) setSticky(p, lay, mod, false);
+      return "";
+    case "oneshot":
+      if (!canBeSticky(mod)) {
+        return "o EPKL não faz um toque (One-Shot) com AltGr nem Caps Lock";
+      }
+      setKeyKind(p, lay, qw, { kind: "mod", mod });
+      setSticky(p, lay, mod, true);
+      return "";
+    case "tom": {
+      const tomMod = /^Extend$/i.test(mod) ? "Ext" : mod;
+      setKeyKind(p, lay, qw, { kind: "tom", vk: "BACK", mod: tomMod });
+      return "";
+    }
+    case "lock":
+      if (!isShift) {
+        return "o EPKL ainda não trava modificadores; só o Shift pode virar Caps Lock";
+      }
+      setKeyKind(p, lay, qw, { kind: "mod", mod: "CapsLock" });
+      return "";
+    default:
+      return "";
+  }
 }

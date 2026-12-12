@@ -135,6 +135,10 @@ export class EpklRuntime {
   private modState = new Map<string, boolean>();
   private osm: Osm[] = [];
   private shiftTap: string | undefined;
+  /** Extend tocado sozinho, para virar One-Shot ao soltar */
+  private extTap: string | undefined;
+  /** teclas que são Extend (modificador ou tocar/segurar) */
+  private extKeys: Set<string>;
 
   private extLvl = 1;
   private extendUsed = false;
@@ -152,6 +156,15 @@ export class EpklRuntime {
 
   constructor(lay: CompiledLayout) {
     this.lay = lay;
+    this.extKeys = new Set(
+      [...lay.keys]
+        .filter(
+          ([, d]) =>
+            d.tom === "Extend" || (d.ent2 === -1 && d.ent1 === "Extend"),
+        )
+        .map(([sc]) => sc),
+    );
+    if (lay.extendKey !== "") this.extKeys.add(lay.extendKey);
   }
 
   /** Nome da tecla morta pendente (para mostrar na tela), se houver. */
@@ -173,6 +186,7 @@ export class EpklRuntime {
     this.modState.clear();
     this.osm = [];
     this.shiftTap = undefined;
+    this.extTap = undefined;
     this.extMods.clear();
     this.extendUsed = false;
     this.tom = undefined;
@@ -188,6 +202,9 @@ export class EpklRuntime {
     if (ev.repeat !== true) this.held.set(sc, this.now);
     if (this.shiftTap !== undefined && !/^(SC02A|SC136)$/.test(sc)) {
       this.shiftTap = undefined;
+    }
+    if (this.extTap !== undefined && this.extTap !== sc) {
+      this.extTap = undefined;
     }
     // um ToM ainda no tempo de toque vira modificador quando outra tecla chega
     if (this.tom && this.tom.sc !== sc && this.now >= this.tom.until) {
@@ -225,7 +242,7 @@ export class EpklRuntime {
     if (!def) return this.finish(false);
     if (def.tom !== undefined) {
       const tom = this.tom;
-      const extUsed = sc === this.lay.extendKey && this.extendUsed;
+      const extUsed = this.extKeys.has(sc) && this.extendUsed;
       if (tom?.sc === sc && this.now < tom.until && !extUsed) {
         this.keyPressed(sc, def);
       }
@@ -271,9 +288,23 @@ export class EpklRuntime {
 
   private isHeld(mod: string): boolean {
     const scs = MOD_SC[mod];
-    if (scs?.some((s) => this.held.has(s)) === true) return true;
+    if (scs?.some((s) => this.held.has(s) && this.physIsMod(s, mod)) === true) {
+      return true;
+    }
     if (this.modState.get(mod) === true) return true;
     return this.osm.some((o) => o.mod === mod);
+  }
+
+  /** A tecla física continua sendo o modificador (não foi trocada no layout). */
+  private physIsMod(sc: string, mod: string): boolean {
+    const def = this.lay.keys.get(sc);
+    if (def === undefined || def.ent2 === -3) return true;
+    const base = mod.replace(/^[LR]/, "").toLowerCase();
+    if (def.ent2 === -1 || def.ent2 === -2) {
+      return def.ent1.toLowerCase().includes(base);
+    }
+    if (def.tom !== undefined) return def.tom.toLowerCase().includes(base);
+    return false;
   }
 
   private shiftDown(): boolean {
@@ -314,8 +345,8 @@ export class EpklRuntime {
   }
 
   private extendIsPressed(): boolean {
-    const k = this.lay.extendKey;
-    return k !== "" && this.held.has(k);
+    for (const k of this.extKeys) if (this.held.has(k)) return true;
+    return this.osm.some((o) => o.mod === "Extend");
   }
 
   private emit(a: EpklAction): void {
@@ -345,6 +376,8 @@ export class EpklRuntime {
     if (down) {
       if (mod === "Extend") {
         this.extendDown();
+        // Extend sticky: um toque sozinho vale para a próxima tecla
+        if (sticky.has("Extend")) this.extTap = sc;
         return;
       }
       if (sticky.has(mod) && !this.extendIsPressed()) {
@@ -354,8 +387,11 @@ export class EpklRuntime {
       this.setModState(mod, true);
     } else {
       if (mod === "Extend") {
+        const tap = this.extTap === sc && !this.extendUsed;
+        this.extTap = undefined;
         this.extMods.clear();
         this.extendUsed = false;
+        if (tap) this.setOneShot("Extend");
         return;
       }
       if (this.shiftTap === sc && sticky.has(mod)) {
@@ -408,7 +444,7 @@ export class EpklRuntime {
   // ----------------------------------------------------------- keypress
 
   private keyPressed(sc: string, def: KeyDef): boolean {
-    if (this.extendIsPressed() && sc !== this.lay.extendKey) {
+    if (this.extendIsPressed() && !this.extKeys.has(sc)) {
       this.osmClearAll();
       this.extendKeyPress(sc);
       return true;

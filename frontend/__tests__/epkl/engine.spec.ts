@@ -4,6 +4,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { EpklFs, compileLayout } from "../../src/ts/epkl/compile";
 import { EpklRuntime, type EpklAction } from "../../src/ts/epkl/runtime";
+import { setKeyKind } from "../../src/ts/epkl/edit";
+import { scToQwName } from "../../src/ts/epkl/keys";
+import { modBehavior, setModBehavior } from "../../src/ts/epkl/palette";
 import {
   type EpklBundle,
   compileProject,
@@ -63,6 +66,60 @@ function typer(rt: EpklRuntime) {
     },
   };
 }
+
+describe("modifier behavior", () => {
+  const base = "Colemak/Cmk-eD/Cmk-eD_ISO";
+
+  it("any key mapped as Extend works as Extend", () => {
+    const p = projectFromBase(bundle, base, "X");
+    const lay0 = compileProject(bundle, p);
+    setKeyKind(p, lay0, scToQwName(lay0.klm, "SC01D"), {
+      kind: "mod",
+      mod: "Extend",
+    });
+    const k = typer(new EpklRuntime(compileProject(bundle, p)));
+    k.tap("KeyA");
+    k.tap("KeyS");
+    k.down("ControlLeft");
+    k.tap("Semicolon");
+    k.up("ControlLeft");
+    expect(k.text).toBe("a");
+  });
+
+  it("one-shot Extend applies to the next key only", () => {
+    const p = projectFromBase(bundle, base, "X");
+    const lay0 = compileProject(bundle, p);
+    const qw = scToQwName(lay0.klm, "SC03A");
+    expect(setModBehavior(p, lay0, qw, "Extend", "oneshot")).toBe("");
+    const lay = compileProject(bundle, p);
+    expect(modBehavior(p, lay, qw)).toBe("oneshot");
+    const k = typer(new EpklRuntime(lay));
+    k.tap("KeyA");
+    k.tap("KeyS");
+    k.tap("CapsLock");
+    k.tap("Semicolon");
+    expect(k.text).toBe("a");
+    k.tap("Semicolon");
+    expect(k.text).toBe("ao");
+  });
+
+  it("only Shift can become a lock (Caps Lock), as in EPKL", () => {
+    const p = projectFromBase(bundle, base, "X");
+    const lay0 = compileProject(bundle, p);
+    const ctrl = scToQwName(lay0.klm, "SC01D");
+    expect(setModBehavior(p, lay0, ctrl, "LCtrl", "lock")).not.toBe("");
+    const sh = scToQwName(lay0.klm, "SC02A");
+    expect(setModBehavior(p, lay0, sh, "LShift", "lock")).toBe("");
+    const lay = compileProject(bundle, p);
+    expect(modBehavior(p, lay, sh)).toBe("lock");
+    const k = typer(new EpklRuntime(lay));
+    k.tap("ShiftLeft");
+    k.tap("KeyA");
+    k.tap("ShiftLeft");
+    k.tap("KeyA");
+    expect(k.text).toBe("Aa");
+  });
+});
 
 describe("EPKL engine", () => {
   it("compiles Colemak-eD ISO CurlAngle", () => {

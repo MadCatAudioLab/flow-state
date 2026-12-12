@@ -357,8 +357,29 @@ export const EN: Record<string, string> = {
   desativada: "disabled",
   "a tecla não faz nada": "the key does nothing",
   "teclas mortas": "dead keys",
-  "o sticky só vale para Shift, Ctrl, Alt, AltGr e Win":
-    "sticky only works for Shift, Ctrl, Alt, AltGr and Win",
+  "o sticky só vale para Shift, Ctrl, Alt, Win e Extend":
+    "sticky only works for Shift, Ctrl, Alt, Win and Extend",
+  segurar: "hold",
+  "um toque": "one shot",
+  "tocar / segurar": "tap / hold",
+  "alternar (trava)": "toggle (lock)",
+  "funciona enquanto a tecla está apertada (o normal)":
+    "works while the key is held down (the usual)",
+  "tocar e soltar vale só para a próxima tecla e depois volta; segurar continua funcionando":
+    "tap and release applies only to the next key, then turns off; holding still works",
+  "tocar manda uma tecla (ex.: Backspace); segurar vira o modificador":
+    "tap sends a key (e.g. Backspace); hold becomes the modifier",
+  "um toque liga, outro desliga": "one tap turns it on, another turns it off",
+  "um toque liga o Caps Lock, outro desliga":
+    "one tap turns Caps Lock on, another turns it off",
+  "espera a próxima tecla por (ms)": "waits for the next key for (ms)",
+  "No EPKL o um toque vale para todas as teclas de {0}.":
+    "In EPKL, one shot applies to every {0} key.",
+  "até quanto é toque (ms)": "counts as a tap up to (ms)",
+  "o EPKL não faz um toque (One-Shot) com AltGr nem Caps Lock":
+    "EPKL can't do one shot with AltGr or Caps Lock",
+  "o EPKL ainda não trava modificadores; só o Shift pode virar Caps Lock":
+    "EPKL can't lock modifiers yet; only Shift can become Caps Lock",
 
   // ── editor EPKL: lista de layouts ──
   "ISO (e ABNT2)": "ISO (and ABNT2)",

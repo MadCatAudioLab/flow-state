@@ -13,6 +13,8 @@ import {
   onMount,
 } from "solid-js";
 
+import type { FaSolidIcon } from "../../types/font-awesome";
+
 import {
   BUNDLE_URL,
   getEpklOn,
@@ -63,9 +65,12 @@ import {
   type PaletteGroup,
   type PaletteItem,
   type Target,
+  type ModBehavior,
   applyPaletteItem,
   isStickyKey,
+  modBehavior,
   paletteGroups,
+  setModBehavior,
 } from "../../epkl/palette";
 import {
   type EpklBundle,
@@ -1360,6 +1365,8 @@ function KeyPanel(props: {
                 "AltGr",
                 "LCtrl",
                 "RCtrl",
+                "LAlt",
+                "LWin",
                 "SwiSh",
                 "FliCK",
                 "CapsLock",
@@ -1369,6 +1376,16 @@ function KeyPanel(props: {
             </For>
           </select>
         </label>
+      </Show>
+
+      <Show when={kindOfKey() === "mod" || kindOfKey() === "tom"}>
+        <ModBehaviorPicker
+          sc={props.sc}
+          qw={props.qw}
+          project={props.project}
+          lay={props.lay}
+          edit={props.edit}
+        />
       </Show>
 
       <Show when={kindOfKey() === "tom" || kindOfKey() === "vk"}>
@@ -1697,5 +1714,154 @@ function SettingsPanel(props: {
         />
       </label>
     </section>
+  );
+}
+
+const BEHAVIORS: {
+  b: ModBehavior;
+  label: string;
+  icon: FaSolidIcon;
+  help: string;
+}[] = [
+  {
+    b: "hold",
+    label: "segurar",
+    icon: "fa-hand-rock",
+    help: "funciona enquanto a tecla está apertada (o normal)",
+  },
+  {
+    b: "oneshot",
+    label: "um toque",
+    icon: "fa-hand-pointer",
+    help: "tocar e soltar vale só para a próxima tecla e depois volta; segurar continua funcionando",
+  },
+  {
+    b: "tom",
+    label: "tocar / segurar",
+    icon: "fa-exchange-alt",
+    help: "tocar manda uma tecla (ex.: Backspace); segurar vira o modificador",
+  },
+  {
+    b: "lock",
+    label: "alternar (trava)",
+    icon: "fa-lock",
+    help: "um toque liga, outro desliga",
+  },
+];
+
+/** Como o modificador funciona: segurar, um toque, tocar/segurar, trava. */
+function ModBehaviorPicker(props: {
+  sc: string;
+  qw: string;
+  project: EpklProject;
+  lay: CompiledLayout | undefined;
+  edit: (fn: (p: EpklProject, lay: CompiledLayout) => void) => void;
+}): JSXElement {
+  const [msg, setMsg] = createSignal("");
+  const cur = (): ModBehavior | undefined =>
+    props.lay ? modBehavior(props.project, props.lay, props.qw) : undefined;
+  /** o modificador da tecla (sem a trava, que é Caps Lock) */
+  const mod = (): string => {
+    const d = props.lay?.keys.get(props.sc);
+    let m = d?.tom ?? d?.ent1 ?? "Extend";
+    if (/^Ext$/i.test(m)) m = "Extend";
+    if (/^CapsLock$/i.test(m)) m = props.sc === "SC136" ? "RShift" : "LShift";
+    return m;
+  };
+  const lockOk = (): boolean => /^[LR]?Shift$/i.test(mod());
+  const oneShotOk = (): boolean => !/^(AltGr|RAlt|CapsLock)$/i.test(mod());
+  const setting = (k: string, def: string): string =>
+    props.project.settings[k] ?? def;
+  const setNum = (k: string, v: string): void => {
+    const n = Math.round(Number(v));
+    if (n > 0) props.edit((p) => setSetting(p, k, String(n)));
+  };
+  const why = (b: ModBehavior): string | undefined => {
+    if (b === "lock" && !lockOk()) {
+      return "o EPKL ainda não trava modificadores; só o Shift pode virar Caps Lock";
+    }
+    if (b === "oneshot" && !oneShotOk()) {
+      return "o EPKL não faz um toque (One-Shot) com AltGr nem Caps Lock";
+    }
+    return undefined;
+  };
+  return (
+    <div class="grid gap-2">
+      <div class="text-text">como funciona</div>
+      <div class="grid grid-cols-2 gap-2 md:grid-cols-4">
+        <For each={BEHAVIORS}>
+          {(o) => (
+            <button
+              type="button"
+              disabled={why(o.b) !== undefined}
+              title={why(o.b) ?? o.help}
+              class={cn(
+                "grid gap-1 rounded px-3 py-2 text-left disabled:cursor-not-allowed disabled:opacity-40",
+                cur() === o.b ? "bg-main text-bg" : "bg-bg text-text",
+              )}
+              onClick={() => {
+                const m = mod();
+                const qw = props.qw;
+                let w = "";
+                props.edit((p, lay) => {
+                  w = setModBehavior(p, lay, qw, m, o.b);
+                });
+                setMsg(w);
+              }}
+            >
+              <span>
+                <Fa icon={o.icon} /> {o.label}
+              </span>
+              <span
+                class={cn("text-xs", cur() === o.b ? "text-bg" : "text-sub")}
+              >
+                {why(o.b) ??
+                  (o.b === "lock"
+                    ? "um toque liga o Caps Lock, outro desliga"
+                    : o.help)}
+              </span>
+            </button>
+          )}
+        </For>
+      </div>
+      <Show when={cur() === "oneshot"}>
+        <label class="grid gap-1 md:grid-cols-[16rem_8rem] md:items-center">
+          <span>espera a próxima tecla por (ms)</span>
+          <input
+            type="number"
+            min="100"
+            max="5000"
+            class="rounded bg-bg px-2 py-1 text-text"
+            value={setting(
+              "stickyTime",
+              String(props.lay?.settings.stickyTime ?? 800),
+            )}
+            onChange={(e) => setNum("stickyTime", e.currentTarget.value)}
+          />
+        </label>
+        <div class="text-xs">
+          {`No EPKL o um toque vale para todas as teclas de ${mod()}.`}
+        </div>
+      </Show>
+      <Show when={cur() === "tom"}>
+        <label class="grid gap-1 md:grid-cols-[16rem_8rem] md:items-center">
+          <span>até quanto é toque (ms)</span>
+          <input
+            type="number"
+            min="50"
+            max="2000"
+            class="rounded bg-bg px-2 py-1 text-text"
+            value={setting(
+              "tapModTime",
+              String(props.lay?.settings.tapModTime ?? 200),
+            )}
+            onChange={(e) => setNum("tapModTime", e.currentTarget.value)}
+          />
+        </label>
+      </Show>
+      <Show when={msg() !== ""}>
+        <div class="text-sm text-error">{msg()}</div>
+      </Show>
+    </div>
   );
 }
