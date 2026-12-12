@@ -26,6 +26,12 @@ import {
   extendLegend,
   stateLegend,
 } from "../../epkl/board";
+import {
+  type Block,
+  type Family,
+  blockOf,
+  groupLayouts,
+} from "../../epkl/catalog";
 import { type CompiledLayout, EpklFs } from "../../epkl/compile";
 import {
   EPKL_RELEASES,
@@ -124,6 +130,84 @@ const EXT_PRESETS = [
 ];
 
 type Mode = { t: "layer"; state: number } | { t: "ext"; lvl: number };
+
+function LayoutPicker(props: {
+  blocks: Block[];
+  current: string;
+  applied: string;
+  filter: string;
+  onPick: (dir: string) => void;
+}): JSXElement {
+  const [tab, setTab] = createSignal<string>();
+  const block = (): Block | undefined => {
+    const id = tab() ?? blockOf(props.applied);
+    return props.blocks.find((b) => b.id === id) ?? props.blocks[0];
+  };
+  const families = (): Family[] => {
+    const q = props.filter.toLowerCase().trim();
+    const fams = block()?.families ?? [];
+    if (q === "") return fams;
+    return fams.filter(
+      (f) =>
+        f.label.toLowerCase().includes(q) ||
+        f.variants.some(
+          (v) =>
+            v.dir.toLowerCase().includes(q) || v.name.toLowerCase().includes(q),
+        ),
+    );
+  };
+  return (
+    <div class="grid gap-2">
+      <div class="flex flex-wrap gap-1 text-sm">
+        <For each={props.blocks}>
+          {(b) => (
+            <button
+              type="button"
+              class={cn("rounded px-2 py-1", {
+                "bg-main text-bg": block()?.id === b.id,
+                "bg-sub-alt hover:text-text": block()?.id !== b.id,
+              })}
+              onClick={() => setTab(b.id)}
+            >
+              {b.label} ({b.families.length})
+            </button>
+          )}
+        </For>
+      </div>
+      <div class="grid max-h-[19rem] gap-1 overflow-y-auto rounded bg-sub-alt p-2">
+        <For
+          each={families()}
+          fallback={<div class="text-sm">nenhum layout com esse nome aqui</div>}
+        >
+          {(f) => (
+            <div class="grid gap-1 border-b border-bg pb-1">
+              <div class="text-sm text-text">{f.label}</div>
+              <div class="flex flex-wrap gap-1">
+                <For each={f.variants}>
+                  {(v) => (
+                    <button
+                      type="button"
+                      title={`${v.name} — ${v.dir}`}
+                      class={cn("rounded px-2 py-0.5 text-xs", {
+                        "bg-main text-bg": props.current === v.dir,
+                        "outline outline-1 outline-main":
+                          props.applied === v.dir && props.current !== v.dir,
+                        "bg-bg hover:text-text": props.current !== v.dir,
+                      })}
+                      onClick={() => props.onPick(v.dir)}
+                    >
+                      {v.label}
+                    </button>
+                  )}
+                </For>
+              </div>
+            </div>
+          )}
+        </For>
+      </div>
+    </div>
+  );
+}
 
 const layerName = (m: Mode): string =>
   m.t === "ext"
@@ -345,15 +429,7 @@ export function EpklPage(): JSXElement {
     });
   });
 
-  const filtered = createMemo(() => {
-    const q = filter().toLowerCase().trim();
-    const list = allLayouts();
-    if (q === "") return list;
-    return list.filter(
-      (l) =>
-        l.dir.toLowerCase().includes(q) || l.name.toLowerCase().includes(q),
-    );
-  });
+  const blocks = createMemo(() => groupLayouts(allLayouts()));
 
   /** Muda o projeto (com desfazer) e salva. */
   const edit = (fn: (p: EpklProject, lay: CompiledLayout) => void): void => {
@@ -628,33 +704,25 @@ export function EpklPage(): JSXElement {
                 <div class="grid gap-2">
                   <input
                     class="rounded bg-sub-alt px-3 py-2 text-text"
-                    placeholder={`procurar entre ${allLayouts().length} layouts do EPKL (ex.: colemak, iso, canary, br)`}
+                    placeholder={`procurar entre ${allLayouts().length} layouts do EPKL (ex.: colemak, canary, português)`}
                     value={filter()}
                     onInput={(e) => setFilter(e.currentTarget.value)}
                   />
-                  <select
-                    size={9}
-                    class="rounded bg-sub-alt px-2 py-1 text-text"
-                    value={preview() ?? p().base}
-                    onChange={(e) => {
-                      const dir = e.currentTarget.value;
-                      setPreview(dir === p().base ? undefined : dir);
-                    }}
-                  >
-                    <For each={filtered()}>
-                      {(l) => (
-                        <option value={l.dir}>
-                          {l.name} — {l.dir}
-                        </option>
-                      )}
-                    </For>
-                  </select>
+                  <LayoutPicker
+                    blocks={blocks()}
+                    current={preview() ?? p().base}
+                    applied={p().base}
+                    filter={filter()}
+                    onPick={(dir) =>
+                      setPreview(dir === p().base ? undefined : dir)
+                    }
+                  />
                   <Show
                     when={preview()}
                     fallback={
                       <div class="text-sm">
-                        clique num layout (ou use ↑ ↓ na lista) para vê-lo no
-                        teclado abaixo; nada muda até você aplicar.
+                        clique numa variação para vê-la no teclado abaixo; nada
+                        muda até você aplicar.
                       </div>
                     }
                   >

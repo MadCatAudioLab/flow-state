@@ -79,3 +79,23 @@ describe("text field", () => {
     expect(s.value).toBe("abc Xdef");
   });
 });
+
+describe("layout catalog", () => {
+  it("groups layouts by keyboard type and family", async () => {
+    const { EpklFs } = await import("../../src/ts/epkl/compile");
+    const { groupLayouts, parseLayoutDir } =
+      await import("../../src/ts/epkl/catalog");
+    expect(
+      parseLayoutDir("Colemak/Cmk-eD-BrPt/Cmk-eD-BrPt_ISO_CurlAWide"),
+    ).toEqual({ base: "Cmk-eD-BrPt", kbd: "ISO", mods: "CurlAWide" });
+    const dirs = new EpklFs(bundle.files).layoutDirs();
+    const blocks = groupLayouts(dirs.map((dir) => ({ dir, name: dir })));
+    const all = blocks.flatMap((b) =>
+      b.families.flatMap((f) => f.variants.map((v) => v.dir)),
+    );
+    expect(all.sort()).toEqual([...dirs].sort());
+    const iso = blocks.find((b) => b.id === "ISO");
+    const br = iso?.families.find((f) => f.id === "Colemak/Cmk-eD-BrPt");
+    expect(br?.label).toContain("português");
+  });
+});
