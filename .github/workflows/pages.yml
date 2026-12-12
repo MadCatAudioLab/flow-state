@@ -5,6 +5,9 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  # uma vez por semana, para pegar a versão nova do EPKL
+  schedule:
+    - cron: "0 6 * * 1"
 
 permissions:
   contents: read
@@ -33,6 +36,23 @@ jobs:
           RECAPTCHA_SITE_KEY: none
           BACKEND_URL: http://127.0.0.1:1
         run: pnpm exec turbo run build --filter @monkeytype/frontend --env-mode=loose
+      - name: Espelhar a versão oficial mais recente do EPKL
+        # O GitHub não deixa o navegador baixar o zip do Release direto (CORS),
+        # então o site guarda uma cópia sem mudanças, com créditos a DreymaR.
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          rel=$(gh api repos/DreymaR/BigBagKbdTrixPKL/releases/latest)
+          url=$(echo "$rel" | jq -r '[.assets[] | select(.name | endswith(".zip"))][0].browser_download_url')
+          mkdir -p frontend/dist/epkl /tmp/epkl-rel
+          curl -fsSL "$url" -o frontend/dist/epkl/epkl-oficial.zip
+          echo "$rel" | jq '{tag: .tag_name, name: .name, published: .published_at, html_url: .html_url, asset: ([.assets[] | select(.name | endswith(".zip"))][0] | {name, browser_download_url, size})}' > frontend/dist/epkl/epkl-oficial.json
+          unzip -q frontend/dist/epkl/epkl-oficial.zip -d /tmp/epkl-rel
+          root=$(dirname "$(find /tmp/epkl-rel -name EPKL_Layouts_Default.ini | head -1)")
+          tag=$(echo "$rel" | jq -r .tag_name)
+          node scripts/epkl-bundle.mjs "$root" frontend/dist/epkl/epkl-files.json "$tag"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: frontend/dist

@@ -18,6 +18,7 @@ import { isResultsReady, waitForResultsReady } from "../collections/results";
 import { UserDataLoadError } from "../utils/user-data-load-error";
 import { PageSwitcher } from "../components/core/PageSwitcher";
 import { AboutPage } from "../components/pages/AboutPage";
+import { EpklPage } from "../components/pages/EpklPage";
 import { AccountSettingsPage } from "../components/pages/account-settings/AccountSettingsPage";
 import { AccountPage } from "../components/pages/account/AccountPage";
 import { FriendsPage } from "../components/pages/connections/FriendsPage";
@@ -64,6 +65,7 @@ export type PageName =
   | "loading"
   | "test"
   | "about"
+  | "epkl"
   | "settings"
   | "account"
   | "login"
@@ -295,6 +297,14 @@ const about = createRoute({
   },
 });
 
+// Flow State: editor de layouts do EPKL
+const epkl = createRoute({
+  getParentRoute: () => userDataRoute,
+  path: "/epkl",
+  staticData: { page: "epkl" },
+  component: createRouterPage(EpklPage),
+});
+
 const settings = createRoute({
   getParentRoute: () => userDataRoute,
   path: "/settings",
@@ -436,6 +446,7 @@ export const routeTree = root.addChildren([
     test,
     leaderboards,
     about,
+    epkl,
     settings,
     login,
     account,

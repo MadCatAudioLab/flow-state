@@ -20,6 +20,7 @@ import { getActiveFunboxesWithFunction } from "../../test/funbox/list";
 import type { Keycode } from "@monkeytype/schemas/keys";
 import { loadKeymapLayout } from "../../states/test";
 import { wordsHaveTab } from "../../test/engine/state";
+import { epklKeydown } from "./epkl";
 
 import {
   getCurrentInput,
@@ -120,6 +121,8 @@ async function handleFunboxes(
 
 export async function onKeydown(event: KeyboardEvent): Promise<void> {
   if (event.repeat) {
+    // Flow State: no EPKL a repetição vem do próprio motor (como no Windows)
+    epklKeydown(event, performance.now());
     // just ignore all repeats
     return;
   }
@@ -136,6 +139,9 @@ export async function onKeydown(event: KeyboardEvent): Promise<void> {
       meta: event.metaKey ? true : undefined,
     });
   }
+
+  // Flow State: com o EPKL ligado, a tecla passa primeiro pelo motor EPKL
+  if (epklKeydown(event, now)) return;
 
   // allow arrows in arrows funbox
   const arrowsActive = getConfig.funbox.includes("arrows");

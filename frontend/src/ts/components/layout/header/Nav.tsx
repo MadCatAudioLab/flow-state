@@ -121,6 +121,19 @@ export function Nav(): JSXElement {
       <Button
         variant="text"
         fa={{
+          icon: "fa-th",
+          fixedWidth: true,
+        }}
+        class={buttonClass()}
+        dataset={{
+          "data-nav-item": "epkl",
+        }}
+        balloon={{ text: "layouts EPKL", position: "right" }}
+        to="/epkl"
+      />
+      <Button
+        variant="text"
+        fa={{
           icon: "fa-info",
           fixedWidth: true,
         }}

@@ -1,0 +1,1364 @@
+// Flow State: editor visual de layouts do EPKL (EPiKaL Portable Keyboard
+// Layout, de DreymaR). Escolha um layout do EPKL, arraste teclas, escreva o
+// que cada tecla faz em cada camada e no Extend, teste digitando aqui ou no
+// próprio Flow State, e baixe o EPKL completo com o layout já ativado.
+
+import {
+  For,
+  JSXElement,
+  Show,
+  createMemo,
+  createSignal,
+  onCleanup,
+  onMount,
+} from "solid-js";
+
+import {
+  BUNDLE_URL,
+  getEpklOn,
+  setEpklTyping,
+  useCompiled,
+} from "../../epkl/active";
+import {
+  type BoardKey,
+  type Legend,
+  boardKeys,
+  extendLegend,
+  stateLegend,
+} from "../../epkl/board";
+import { type CompiledLayout, EpklFs } from "../../epkl/compile";
+import {
+  EPKL_RELEASES,
+  EPKL_REPO,
+  type ReleaseInfo,
+  downloadConfigOnly,
+  downloadFull,
+  getLatestRelease,
+  getMirrorInfo,
+} from "../../epkl/download";
+import {
+  type EntryKind,
+  buildEntry,
+  entriesOf,
+  entryKind,
+  entryValue,
+  setExtend,
+  setKeyKind,
+  setRawKey,
+  setSetting,
+  setStateEntry,
+  stateColumn,
+  swapKeys,
+} from "../../epkl/edit";
+import { iniRead } from "../../epkl/ini";
+import { CODE_TO_SC, scToQwName } from "../../epkl/keys";
+import {
+  type EpklBundle,
+  type EpklProject,
+  compileProject,
+  loadBundle,
+  loadProject,
+  projectFiles,
+  projectFromBase,
+  projectLayoutPath,
+  saveProject,
+} from "../../epkl/project";
+import { type EpklAction, EpklRuntime } from "../../epkl/runtime";
+import { cn } from "../../utils/cn";
+import { Fa } from "../common/Fa";
+import { H2 } from "../common/Headers";
+
+const DEFAULT_BASE = "Colemak/Cmk-eD/Cmk-eD_ISO_CurlAngle";
+
+const LAYERS: { state: number; label: string }[] = [
+  { state: 0, label: "normal" },
+  { state: 1, label: "Shift" },
+  { state: 6, label: "AltGr" },
+  { state: 7, label: "AltGr+Shift" },
+];
+
+const KIND_OPTIONS: { v: EntryKind; label: string }[] = [
+  { v: "text", label: "letra ou texto" },
+  { v: "dk", label: "tecla morta (acento)" },
+  { v: "ahk", label: "atalho / comando (AHK)" },
+  { v: "unicode", label: "código Unicode" },
+  { v: "pwr", label: "PowerString" },
+  { v: "compose", label: "Compose" },
+  { v: "repeat", label: "repetir a última letra" },
+  { v: "sys", label: "o que o Windows dá (##)" },
+  { v: "none", label: "nada" },
+  { v: "raw", label: "sintaxe EPKL livre" },
+];
+
+const EXT_PRESETS = [
+  "BackSpace",
+  "Del",
+  "Enter",
+  "Esc",
+  "Tab",
+  "Left",
+  "Right",
+  "Up",
+  "Down",
+  "Home",
+  "End",
+  "PgUp",
+  "PgDn",
+  "Shift",
+  "Ctrl",
+  "Alt",
+  "¶CBS",
+  "β^z",
+  "β^x",
+  "β^c",
+  "β^v",
+];
+
+type Mode = { t: "layer"; state: number } | { t: "ext"; lvl: number };
+
+export function EpklPage(): JSXElement {
+  const [bundle, setBundle] = createSignal<EpklBundle>();
+  const [error, setError] = createSignal("");
+  const [project, setProject] = createSignal<EpklProject>();
+  const [undo, setUndo] = createSignal<string[]>([]);
+  const [mode, setMode] = createSignal<Mode>({ t: "layer", state: 0 });
+  const [dragWhole, setDragWhole] = createSignal(true);
+  const [selected, setSelected] = createSignal<string>();
+  const [pressed, setPressed] = createSignal<Set<string>>(new Set());
+  const [filter, setFilter] = createSignal("");
+  const [pickBase, setPickBase] = createSignal(DEFAULT_BASE);
+  const [status, setStatus] = createSignal("");
+  const [release, setRelease] = createSignal<ReleaseInfo>();
+  const [tryText, setTryText] = createSignal("");
+  const [dragFrom, setDragFrom] = createSignal<string>();
+  // arrastar com mouse ou toque (pointer events, não o drag-and-drop do HTML)
+  let dragStart: { x: number; y: number } | undefined;
+  let dragMoved = false;
+  const onDragMove = (e: PointerEvent): void => {
+    if (dragStart === undefined || dragFrom() === undefined) return;
+    if (Math.hypot(e.clientX - dragStart.x, e.clientY - dragStart.y) > 6) {
+      dragMoved = true;
+    }
+  };
+  const onDragUp = (e: PointerEvent): void => {
+    const from = dragFrom();
+    setDragFrom(undefined);
+    dragStart = undefined;
+    if (from === undefined || !dragMoved) return;
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    const to = el?.closest<HTMLElement>("[data-sc]")?.dataset["sc"];
+    if (to === undefined || to === from) return;
+    const m = mode();
+    const a = qwOf(from);
+    const b = qwOf(to);
+    const layer = dragWhole() || m.t === "ext" ? undefined : m.state;
+    edit((n, lay) => swapKeys(n, lay, a, b, layer));
+    setSelected(to);
+  };
+  window.addEventListener("pointermove", onDragMove);
+  window.addEventListener("pointerup", onDragUp);
+  onCleanup(() => {
+    window.removeEventListener("pointermove", onDragMove);
+    window.removeEventListener("pointerup", onDragUp);
+  });
+
+  onMount(() => {
+    void (async () => {
+      try {
+        const b = await loadBundle(BUNDLE_URL());
+        setBundle(b);
+        const p =
+          loadProject() ?? projectFromBase(b, DEFAULT_BASE, "Meu Colemak-DH");
+        setPickBase(p.base);
+        setProject(p);
+        setRelease((await getMirrorInfo()) ?? (await getLatestRelease()));
+      } catch (e) {
+        setError(
+          `Não foi possível carregar os arquivos do EPKL (${String(e)}).`,
+        );
+      }
+    })();
+  });
+
+  const compiled = createMemo<CompiledLayout | undefined>(() => {
+    const b = bundle();
+    const p = project();
+    if (!b || !p) return undefined;
+    return compileProject(b, p);
+  });
+
+  // runtime do teste rápido desta página
+  const runtime = createMemo(() => {
+    const lay = compiled();
+    return lay ? new EpklRuntime(lay) : undefined;
+  });
+
+  const allLayouts = createMemo(() => {
+    const b = bundle();
+    if (!b) return [];
+    const fs = new EpklFs(b.files);
+    return fs.layoutDirs().map((dir) => {
+      const f = fs.get(`Layouts/${dir}/Layout.ini`);
+      const name = f ? iniRead([f], "layoutName", dir, "information") : dir;
+      return { dir, name };
+    });
+  });
+
+  const filtered = createMemo(() => {
+    const q = filter().toLowerCase().trim();
+    const list = allLayouts();
+    if (q === "") return list;
+    return list.filter(
+      (l) =>
+        l.dir.toLowerCase().includes(q) || l.name.toLowerCase().includes(q),
+    );
+  });
+
+  /** Muda o projeto (com desfazer) e salva. */
+  const edit = (fn: (p: EpklProject, lay: CompiledLayout) => void): void => {
+    const p = project();
+    const lay = compiled();
+    if (!p || !lay) return;
+    const next = structuredClone(p);
+    fn(next, lay);
+    setUndo((u) => [...u.slice(-49), JSON.stringify(p)]);
+    commit(next);
+  };
+
+  const commit = (next: EpklProject): void => {
+    setProject(next);
+    saveProject(next);
+    const b = bundle();
+    if (getEpklOn() && b) useCompiled(compileProject(b, next));
+  };
+
+  const doUndo = (): void => {
+    const u = undo();
+    const last = u[u.length - 1];
+    if (last === undefined) return;
+    setUndo(u.slice(0, -1));
+    commit(JSON.parse(last) as EpklProject);
+  };
+
+  const startFrom = (dir: string): void => {
+    const b = bundle();
+    const p = project();
+    if (!b) return;
+    if (
+      p &&
+      p.edited.length > 0 &&
+      !window.confirm(
+        "Começar de novo a partir deste layout? As suas mudanças atuais serão substituídas (dá para desfazer).",
+      )
+    ) {
+      return;
+    }
+    if (p) setUndo((u) => [...u.slice(-49), JSON.stringify(p)]);
+    const fresh = projectFromBase(b, dir, p?.name);
+    if (p) fresh.qwertySecond = p.qwertySecond;
+    commit(fresh);
+    setSelected(undefined);
+  };
+
+  const keys = createMemo<BoardKey[]>(() =>
+    boardKeys(compiled()?.kbdType ?? "ISO"),
+  );
+
+  const qwOf = (sc: string): string => {
+    const lay = compiled();
+    return lay ? scToQwName(lay.klm, sc) : sc;
+  };
+
+  const legendFor = (sc: string, m: Mode): Legend => {
+    const lay = compiled();
+    const rt = runtime();
+    if (!lay || !rt) return { text: "", kind: "none" };
+    if (m.t === "ext") return extendLegend(lay, sc, m.lvl);
+    return stateLegend(rt, lay.keys.get(sc), m.state);
+  };
+
+  // --------------------------------------------------------- teste rápido
+
+  const tryEvent = (
+    e: KeyboardEvent,
+  ): Parameters<EpklRuntime["keyDown"]>[0] => ({
+    code: e.code,
+    shiftKey: e.shiftKey,
+    ctrlKey: e.ctrlKey,
+    altKey: e.altKey,
+    metaKey: e.metaKey,
+    capsLock: e.getModifierState("CapsLock"),
+    repeat: e.repeat,
+    time: performance.now(),
+  });
+
+  const applyTry = (actions: EpklAction[]): void => {
+    let t = tryText();
+    for (const a of actions) {
+      if (a.t === "text") {
+        t += a.s;
+      } else if (a.t === "bs") {
+        t =
+          a.word === true
+            ? t.replace(/(\S+\s*|\s+)$/u, "")
+            : Array.from(t)
+                .slice(0, -(a.n ?? 1))
+                .join("");
+      } else if (a.t === "enter") {
+        t += "\n";
+      } else if (a.t === "tab") {
+        t += "\t";
+      }
+    }
+    setTryText(t);
+  };
+
+  const liveMode = (): void => {
+    const rt = runtime();
+    const held = pressed();
+    if (!rt) return;
+    if (rt.isExtendActive()) {
+      setMode({ t: "ext", lvl: rt.extendLevel() });
+      return;
+    }
+    const sh = held.has("SC02A") || held.has("SC136");
+    const ag = held.has("SC138");
+    setMode({ t: "layer", state: ag ? (sh ? 7 : 6) : sh ? 1 : 0 });
+  };
+
+  const onTryDown = (e: KeyboardEvent): void => {
+    const rt = runtime();
+    if (!rt) return;
+    const sc = codeToSc(e.code);
+    if (sc !== undefined) setPressed((s) => new Set(s).add(sc));
+    const res = rt.keyDown(tryEvent(e));
+    if (res.handled) {
+      e.preventDefault();
+      applyTry(res.actions);
+    } else if (e.key === "Backspace") {
+      e.preventDefault();
+      applyTry([{ t: "bs", word: e.ctrlKey }]);
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      applyTry([{ t: "enter" }]);
+    } else if (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      e.preventDefault();
+      applyTry([{ t: "text", s: e.key }]);
+    }
+    liveMode();
+  };
+
+  const onTryUp = (e: KeyboardEvent): void => {
+    const rt = runtime();
+    if (!rt) return;
+    const sc = codeToSc(e.code);
+    if (sc !== undefined) {
+      setPressed((s) => {
+        const n = new Set(s);
+        n.delete(sc);
+        return n;
+      });
+    }
+    const res = rt.keyUp(tryEvent(e));
+    if (res.handled) e.preventDefault();
+    applyTry(res.actions);
+    liveMode();
+  };
+
+  const onKeyUndo = (e: KeyboardEvent): void => {
+    const t = e.target as HTMLElement | null;
+    if (
+      t &&
+      (t.tagName === "INPUT" ||
+        t.tagName === "TEXTAREA" ||
+        t.tagName === "SELECT")
+    ) {
+      return;
+    }
+    if (e.ctrlKey && e.key.toLowerCase() === "z") {
+      e.preventDefault();
+      doUndo();
+    }
+  };
+  document.addEventListener("keydown", onKeyUndo);
+  onCleanup(() => document.removeEventListener("keydown", onKeyUndo));
+
+  // ---------------------------------------------------------- download
+
+  const onDownloadFull = async (): Promise<void> => {
+    const p = project();
+    const lay = compiled();
+    if (!p || !lay) return;
+    setStatus("preparando…");
+    try {
+      const ok = await downloadFull(p, lay, setStatus);
+      if (!ok) {
+        setStatus(
+          "Não deu para juntar o EPKL aqui (o GitHub não deixa o navegador baixar o ZIP dele por fora do site publicado). Use o outro botão: ele abre o download no GitHub e baixa à parte o seu layout.",
+        );
+      }
+    } catch (e) {
+      setStatus(`Erro ao montar o ZIP: ${String(e)}`);
+    }
+  };
+
+  const onDownloadGithub = async (): Promise<void> => {
+    const p = project();
+    const lay = compiled();
+    if (!p || !lay) return;
+    const rel = release() ?? (await getLatestRelease());
+    const url = rel?.asset?.browser_download_url ?? EPKL_RELEASES;
+    window.open(url, "_blank", "noopener");
+    await downloadConfigOnly(p, lay);
+    setStatus(
+      "O EPKL está baixando pelo GitHub. Extraia o ZIP dele e depois copie para dentro da pasta os arquivos do ZIP do seu layout, aceitando substituir.",
+    );
+  };
+
+  const exportJson = (): void => {
+    const p = project();
+    if (!p) return;
+    const blob = new Blob([JSON.stringify(p, null, 2)], {
+      type: "application/json",
+    });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `flowstate-epkl-${p.name.replace(/[^\w-]+/g, "_")}.json`;
+    a.click();
+  };
+
+  const importJson = async (file: File): Promise<void> => {
+    try {
+      const p = JSON.parse(await file.text()) as EpklProject;
+      if (p.version !== 1 || typeof p.keys !== "object") {
+        throw new Error("formato desconhecido");
+      }
+      const cur = project();
+      if (cur) setUndo((u) => [...u, JSON.stringify(cur)]);
+      commit(p);
+      setPickBase(p.base);
+    } catch (e) {
+      setStatus(`Não deu para abrir o arquivo: ${String(e)}`);
+    }
+  };
+
+  // ------------------------------------------------------------- render
+
+  const UNIT = 3.4; // rem por tecla
+
+  return (
+    <div class="mx-auto grid w-full max-w-[64rem] gap-8 pt-8 pb-16 text-sub">
+      <section class="grid gap-2">
+        <div class="text-3xl text-text">layouts EPKL</div>
+        <p class="leading-relaxed">
+          Monte o seu layout de teclado com as ferramentas do{" "}
+          <a
+            href={EPKL_REPO}
+            target="_blank"
+            rel="noreferrer noopener"
+            class="text-main"
+          >
+            EPKL
+          </a>{" "}
+          do DreymaR: escolha um layout pronto, arraste teclas para trocá-las de
+          lugar e clique numa tecla para escrever o que ela faz. Teste aqui
+          embaixo ou ligue “usar na digitação” para treinar no Flow State.
+          Quando estiver bom, baixe o EPKL completo com o layout já ativado.
+        </p>
+      </section>
+
+      <Show when={error() !== ""}>
+        <div class="text-error">{error()}</div>
+      </Show>
+      <Show when={!project() && error() === ""}>
+        <div>carregando os arquivos do EPKL…</div>
+      </Show>
+
+      <Show when={project()}>
+        {(p) => (
+          <>
+            <section class="grid gap-3">
+              <H2 text="ponto de partida" fa={{ icon: "fa-layer-group" }} />
+              <div class="grid gap-3 md:grid-cols-[1fr_1fr]">
+                <div class="grid gap-2">
+                  <input
+                    class="rounded bg-sub-alt px-3 py-2 text-text"
+                    placeholder={`procurar entre ${allLayouts().length} layouts do EPKL (ex.: colemak, iso, canary, br)`}
+                    value={filter()}
+                    onInput={(e) => setFilter(e.currentTarget.value)}
+                  />
+                  <select
+                    size={7}
+                    class="rounded bg-sub-alt px-2 py-1 text-text"
+                    value={pickBase()}
+                    onChange={(e) => setPickBase(e.currentTarget.value)}
+                  >
+                    <For each={filtered()}>
+                      {(l) => (
+                        <option value={l.dir}>
+                          {l.name} — {l.dir}
+                        </option>
+                      )}
+                    </For>
+                  </select>
+                  <button
+                    type="button"
+                    class="rounded bg-sub-alt px-3 py-2 text-text hover:bg-main hover:text-bg"
+                    onClick={() => startFrom(pickBase())}
+                  >
+                    começar deste layout
+                  </button>
+                </div>
+                <div class="grid content-start gap-3">
+                  <label class="grid gap-1">
+                    <span>nome do seu layout</span>
+                    <input
+                      class="rounded bg-sub-alt px-3 py-2 text-text"
+                      maxLength={40}
+                      value={p().name}
+                      onChange={(e) => {
+                        const v = e.currentTarget.value.trim();
+                        if (v !== "") edit((n) => (n.name = v));
+                      }}
+                    />
+                  </label>
+                  <div class="text-sm">
+                    partiu de <span class="text-text">{p().base}</span> ·
+                    teclado <span class="text-text">{p().kbdType}</span> ·{" "}
+                    {p().edited.length === 0
+                      ? "sem mudanças"
+                      : `${p().edited.length} mudança(s)`}
+                  </div>
+                  <label class="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={p().qwertySecond}
+                      onChange={(e) =>
+                        edit((n) => (n.qwertySecond = e.currentTarget.checked))
+                      }
+                    />
+                    <span>
+                      incluir QWERTY como 2º layout no EPKL (Ctrl+Shift+2
+                      alterna)
+                    </span>
+                  </label>
+                  <label class="flex items-center gap-2 text-text">
+                    <input
+                      type="checkbox"
+                      checked={getEpklOn()}
+                      onChange={(e) =>
+                        void setEpklTyping(
+                          e.currentTarget.checked,
+                          p(),
+                          bundle(),
+                        )
+                      }
+                    />
+                    <span>usar este layout na digitação do Flow State</span>
+                  </label>
+                  <Show when={getEpklOn()}>
+                    <div class="text-sm">
+                      Ligado: no teste do Flow State as teclas passam por este
+                      layout, com AltGr, teclas mortas, Extend, Compose e Shift
+                      fixo, como no EPKL. Use o Windows em inglês (EUA) para
+                      ficar igual ao EPKL de verdade.
+                    </div>
+                  </Show>
+                </div>
+              </div>
+            </section>
+
+            <section class="grid gap-3">
+              <H2 text="teclado" fa={{ icon: "fa-keyboard" }} />
+              <div class="flex flex-wrap items-center gap-2 text-sm">
+                <For each={LAYERS}>
+                  {(l) => (
+                    <button
+                      type="button"
+                      class={cn("rounded px-2 py-1", {
+                        "bg-main text-bg":
+                          mode().t === "layer" &&
+                          (mode() as { state: number }).state === l.state,
+                        "bg-sub-alt": !(
+                          mode().t === "layer" &&
+                          (mode() as { state: number }).state === l.state
+                        ),
+                      })}
+                      onClick={() => setMode({ t: "layer", state: l.state })}
+                    >
+                      {l.label}
+                    </button>
+                  )}
+                </For>
+                <For each={[1, 2, 3, 4]}>
+                  {(lvl) => (
+                    <Show
+                      when={(compiled()?.extSections[lvl - 1] ?? "") !== ""}
+                    >
+                      <button
+                        type="button"
+                        class={cn("rounded px-2 py-1", {
+                          "bg-main text-bg":
+                            mode().t === "ext" &&
+                            (mode() as { lvl: number }).lvl === lvl,
+                          "bg-sub-alt": !(
+                            mode().t === "ext" &&
+                            (mode() as { lvl: number }).lvl === lvl
+                          ),
+                        })}
+                        title={compiled()?.extSections[lvl - 1]}
+                        onClick={() => setMode({ t: "ext", lvl })}
+                      >
+                        Extend {lvl}
+                      </button>
+                    </Show>
+                  )}
+                </For>
+                <span class="grow"></span>
+                <label class="flex items-center gap-1">
+                  <input
+                    type="checkbox"
+                    checked={dragWhole()}
+                    onChange={(e) => setDragWhole(e.currentTarget.checked)}
+                  />
+                  arrastar troca a tecla inteira
+                </label>
+                <button
+                  type="button"
+                  class="rounded bg-sub-alt px-2 py-1"
+                  disabled={undo().length === 0}
+                  onClick={doUndo}
+                >
+                  <Fa icon="fa-undo" /> desfazer
+                </button>
+              </div>
+
+              <div class="overflow-x-auto">
+                <div
+                  class="relative"
+                  style={{ width: `${15 * UNIT}rem`, height: `${5 * UNIT}rem` }}
+                >
+                  <For each={keys()}>
+                    {(k) => {
+                      const qw = (): string => qwOf(k.sc);
+                      const edited = (): boolean =>
+                        p().edited.includes(qw()) ||
+                        p().edited.includes(`ext:${qw()}`);
+                      return (
+                        <button
+                          type="button"
+                          title={`${qw()} (${k.sc})`}
+                          class={cn(
+                            "absolute flex touch-none flex-col justify-between overflow-hidden rounded-md border-2 border-transparent bg-sub-alt p-1 text-left leading-none text-text select-none",
+                            {
+                              "border-main": selected() === k.sc,
+                              "bg-main text-bg": pressed().has(k.sc),
+                              "opacity-60": dragFrom() === k.sc,
+                            },
+                          )}
+                          style={{
+                            left: `${k.x * UNIT + 0.1}rem`,
+                            top: `${k.y * UNIT + 0.1}rem`,
+                            width: `${k.w * UNIT - 0.2}rem`,
+                            height: `${(k.h ?? 1) * UNIT - 0.2}rem`,
+                          }}
+                          data-sc={k.sc}
+                          onClick={() => {
+                            if (!dragMoved) setSelected(k.sc);
+                            dragMoved = false;
+                          }}
+                          onPointerDown={(e) => {
+                            if (e.button !== 0) return;
+                            dragStart = { x: e.clientX, y: e.clientY };
+                            dragMoved = false;
+                            setDragFrom(k.sc);
+                          }}
+                        >
+                          <KeyFace
+                            k={k}
+                            mode={mode()}
+                            legend={legendFor}
+                            edited={edited()}
+                          />
+                        </button>
+                      );
+                    }}
+                  </For>
+                </div>
+              </div>
+
+              <textarea
+                class="min-h-[5rem] rounded bg-sub-alt p-3 font-mono text-text"
+                placeholder="teste rápido: clique aqui e digite com o layout (segure Shift, AltGr ou Caps para ver as camadas acima)"
+                value={tryText()}
+                onKeyDown={onTryDown}
+                onKeyUp={onTryUp}
+                onBlur={() => {
+                  runtime()?.reset();
+                  setPressed(new Set<string>());
+                  setMode({ t: "layer", state: 0 });
+                }}
+                onInput={(e) => setTryText(e.currentTarget.value)}
+              ></textarea>
+              <div class="flex gap-3 text-sm">
+                <button
+                  type="button"
+                  class="text-sub hover:text-text"
+                  onClick={() => setTryText("")}
+                >
+                  limpar o teste
+                </button>
+                <Show when={runtime()?.pendingDeadKey()}>
+                  {(dk) => <span>tecla morta: {dk()}</span>}
+                </Show>
+              </div>
+            </section>
+
+            <Show when={selected()}>
+              {(sc) => (
+                <KeyPanel
+                  sc={sc()}
+                  qw={qwOf(sc())}
+                  project={p()}
+                  lay={compiled()}
+                  rt={runtime()}
+                  edit={edit}
+                  close={() => setSelected(undefined)}
+                />
+              )}
+            </Show>
+
+            <SettingsPanel project={p()} edit={edit} />
+
+            <section class="grid gap-3">
+              <H2 text="baixar" fa={{ icon: "fa-download" }} />
+              <div class="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  class="rounded bg-main px-4 py-2 text-bg"
+                  onClick={() => void onDownloadFull()}
+                >
+                  baixar EPKL completo com este layout
+                </button>
+                <button
+                  type="button"
+                  class="rounded bg-sub-alt px-4 py-2 text-text"
+                  onClick={() => void onDownloadGithub()}
+                >
+                  baixar pelo GitHub do EPKL + arquivo do layout
+                </button>
+                <button
+                  type="button"
+                  class="rounded bg-sub-alt px-3 py-2"
+                  onClick={exportJson}
+                >
+                  exportar projeto
+                </button>
+                <label class="cursor-pointer rounded bg-sub-alt px-3 py-2">
+                  importar projeto
+                  <input
+                    type="file"
+                    accept=".json,application/json"
+                    class="hidden"
+                    onChange={(e) => {
+                      const f = e.currentTarget.files?.[0];
+                      if (f) void importJson(f);
+                    }}
+                  />
+                </label>
+              </div>
+              <Show when={status() !== ""}>
+                <div class="text-text">{status()}</div>
+              </Show>
+              <div class="text-sm">
+                <Show
+                  when={release()?.tag}
+                  fallback={
+                    <span>EPKL: versão mais recente do Release oficial.</span>
+                  }
+                >
+                  {(tag) => (
+                    <span>
+                      EPKL {tag()} do{" "}
+                      <a
+                        href={EPKL_RELEASES}
+                        target="_blank"
+                        rel="noreferrer noopener"
+                        class="text-main"
+                      >
+                        Release oficial no GitHub
+                      </a>
+                      , completo, com o seu layout em Layouts\
+                      {projectLayoutPath(p()).replace(/\//g, "\\")}.
+                    </span>
+                  )}
+                </Show>
+              </div>
+              <details>
+                <summary class="cursor-pointer">
+                  ver os arquivos .ini que vão no download
+                </summary>
+                <For each={Object.entries(projectFiles(p()))}>
+                  {([name, text]) => (
+                    <div class="mt-3 grid gap-1">
+                      <div class="text-text">{name}</div>
+                      <pre class="max-h-[20rem] overflow-auto rounded bg-sub-alt p-3 text-xs">
+                        {text}
+                      </pre>
+                    </div>
+                  )}
+                </For>
+              </details>
+            </section>
+
+            <section class="grid gap-2 text-sm leading-relaxed">
+              <H2 text="créditos e licença" fa={{ icon: "fa-heart" }} />
+              <p>
+                O{" "}
+                <a
+                  href={EPKL_REPO}
+                  target="_blank"
+                  rel="noreferrer noopener"
+                  class="text-main"
+                >
+                  EPKL (EPiKaL Portable Keyboard Layout)
+                </a>{" "}
+                é de Øystein “DreymaR” Bech-Aase, parte do{" "}
+                <a
+                  href="https://dreymar.colemak.org"
+                  target="_blank"
+                  rel="noreferrer noopener"
+                  class="text-main"
+                >
+                  Big Bag of Keyboard Tricks
+                </a>
+                , e é baseado no PKL (Portable Keyboard Layout) de Máté Farkas.
+                Os layouts, teclas mortas, camadas Extend, Compose e
+                PowerStrings usados aqui são os arquivos do EPKL, usados e
+                reempacotados com a autorização do DreymaR. Licença: GNU GPL v3,
+                a mesma do EPKL e do Flow State.
+              </p>
+              <p>
+                O que o Flow State muda no pacote: acrescenta a pasta
+                Layouts\_FlowState\ com o seu layout (e imagens de ajuda
+                geradas, se você mudou teclas), um EPKL_Layouts_Override.ini que
+                o deixa ativo, um EPKL_Settings_Override.ini se você mudou
+                configurações e um LEIA-ME_FlowState.txt com estes créditos e a
+                lista de mudanças. Nenhum arquivo original do EPKL é alterado.
+              </p>
+            </section>
+          </>
+        )}
+      </Show>
+    </div>
+  );
+}
+
+function codeToSc(code: string): string | undefined {
+  return Object.hasOwn(CODE_TO_SC, code) ? CODE_TO_SC[code] : undefined;
+}
+
+function KeyFace(props: {
+  k: BoardKey;
+  mode: Mode;
+  legend: (sc: string, m: Mode) => Legend;
+  edited: boolean;
+}): JSXElement {
+  const big = (): Legend => props.legend(props.k.sc, props.mode);
+  const small = (): Legend | undefined => {
+    if (props.mode.t !== "layer") return undefined;
+    const st = props.mode.state;
+    const other = st === 0 ? 1 : st === 1 ? 0 : st === 6 ? 7 : 6;
+    return props.legend(props.k.sc, { t: "layer", state: other });
+  };
+  const altgr = (): Legend | undefined =>
+    props.mode.t === "layer" && props.mode.state < 2
+      ? props.legend(props.k.sc, { t: "layer", state: 6 })
+      : undefined;
+  return (
+    <>
+      <div class="flex shrink-0 justify-between gap-1 text-[0.65rem] text-sub">
+        <span class="truncate">{small()?.text ?? ""}</span>
+        <span class="truncate" title="AltGr">
+          {altgr()?.text ?? ""}
+        </span>
+      </div>
+      <div
+        class={cn("min-h-[1.1em] shrink-0 truncate text-center text-lg", {
+          "text-error": big().kind === "dk",
+          "text-sm text-main":
+            big().kind === "cmd" ||
+            big().kind === "text" ||
+            big().kind === "mod",
+          "text-main": big().kind === "compose",
+          "text-sub": big().kind === "sys",
+        })}
+        title={big().title}
+      >
+        {big().text !== "" ? big().text : (props.k.label ?? "")}
+      </div>
+      <div class="h-[0.65rem] shrink-0 text-right text-[0.65rem] leading-none text-main">
+        {props.edited ? "•" : ""}
+      </div>
+    </>
+  );
+}
+
+function KeyPanel(props: {
+  sc: string;
+  qw: string;
+  project: EpklProject;
+  lay: CompiledLayout | undefined;
+  rt: EpklRuntime | undefined;
+  edit: (fn: (p: EpklProject, lay: CompiledLayout) => void) => void;
+  close: () => void;
+}): JSXElement {
+  const ents = (): string[] => entriesOf(props.project, props.qw) ?? [];
+  const def = () => props.lay?.keys.get(props.sc);
+  const kindOfKey = (): string => {
+    const d = def();
+    if (!d) return "unmapped";
+    if (d.ent2 === -9) return "disabled";
+    if (d.tom !== undefined) return "tom";
+    if (d.ent2 === -1) return "mod";
+    if (d.ent2 === -3 && d.ent1 === props.sc) return "system";
+    if (d.ent2 < -1) return "vk";
+    return "states";
+  };
+  const fromDefault = (): boolean => {
+    const d = def();
+    return d !== undefined && !/^Layouts\//i.test(d.file);
+  };
+  const dkList = createMemo(() => {
+    const lay = props.lay;
+    if (!lay) return [];
+    const seen = new Set<string>();
+    const out: { code: string; name: string }[] = [];
+    for (const [code, name] of lay.dkNames) {
+      if (/^@\d+$/.test(code) || seen.has(name)) continue;
+      seen.add(name);
+      out.push({ code: code.slice(1), name });
+    }
+    return out;
+  });
+
+  return (
+    <section class="grid gap-4 rounded-lg bg-sub-alt p-4">
+      <div class="flex items-center gap-3">
+        <div class="text-xl text-text">
+          tecla {props.qw} <span class="text-sm text-sub">({props.sc})</span>
+        </div>
+        <span class="grow"></span>
+        <button
+          type="button"
+          class="text-sub hover:text-text"
+          onClick={() => props.close()}
+        >
+          <Fa icon="fa-times" /> fechar
+        </button>
+      </div>
+      <Show when={fromDefault()}>
+        <div class="text-sm">
+          Esta tecla vem do padrão do EPKL ({def()?.file}). Mudar aqui grava no
+          seu layout.
+        </div>
+      </Show>
+
+      <label class="grid gap-1 md:grid-cols-[10rem_1fr] md:items-center">
+        <span>o que a tecla é</span>
+        <select
+          class="rounded bg-bg px-2 py-1 text-text"
+          value={kindOfKey()}
+          onChange={(e) => {
+            const v = e.currentTarget.value;
+            const qw = props.qw;
+            props.edit((n, lay) => {
+              if (v === "states") {
+                setKeyKind(n, lay, qw, { kind: "states" });
+              } else if (v === "system") {
+                setKeyKind(n, lay, qw, { kind: "system" });
+              } else if (v === "unmapped") {
+                setKeyKind(n, lay, qw, { kind: "unmapped" });
+              } else if (v === "disabled") {
+                setKeyKind(n, lay, qw, { kind: "disabled" });
+              } else if (v === "mod") {
+                setKeyKind(n, lay, qw, { kind: "mod", mod: "Extend" });
+              } else if (v === "tom") {
+                setKeyKind(n, lay, qw, { kind: "tom", vk: "BACK", mod: "Ext" });
+              } else if (v === "vk") {
+                setKeyKind(n, lay, qw, { kind: "vk", vk: "BACK" });
+              }
+            });
+          }}
+        >
+          <option value="states">letras e símbolos (camadas)</option>
+          <option value="tom">tocar = uma tecla, segurar = modificador</option>
+          <option value="mod">modificador (Extend, Shift, AltGr…)</option>
+          <option value="vk">outra tecla do Windows (VK)</option>
+          <option value="system">ela mesma (sistema)</option>
+          <option value="unmapped">sem mapeamento</option>
+          <option value="disabled">desativada</option>
+        </select>
+      </label>
+
+      <Show when={kindOfKey() === "mod"}>
+        <label class="grid gap-1 md:grid-cols-[10rem_1fr] md:items-center">
+          <span>modificador</span>
+          <select
+            class="rounded bg-bg px-2 py-1 text-text"
+            value={def()?.ent1 ?? "Extend"}
+            onChange={(e) => {
+              const mod = e.currentTarget.value;
+              const qw = props.qw;
+              props.edit((n, lay) =>
+                setKeyKind(n, lay, qw, { kind: "mod", mod }),
+              );
+            }}
+          >
+            <For
+              each={[
+                "Extend",
+                "LShift",
+                "RShift",
+                "AltGr",
+                "LCtrl",
+                "RCtrl",
+                "SwiSh",
+                "FliCK",
+                "CapsLock",
+              ]}
+            >
+              {(m) => <option value={m}>{m}</option>}
+            </For>
+          </select>
+        </label>
+      </Show>
+
+      <Show when={kindOfKey() === "tom" || kindOfKey() === "vk"}>
+        <div class="grid gap-2 md:grid-cols-2">
+          <label class="grid gap-1">
+            <span>
+              {kindOfKey() === "tom"
+                ? "ao tocar (VK do Windows)"
+                : "manda a tecla (VK)"}
+            </span>
+            <input
+              class="rounded bg-bg px-2 py-1 text-text"
+              value={(ents()[0] ?? "").split("/")[0] ?? ""}
+              placeholder="BACK, RETURN, ESCAPE, TAB, Q…"
+              onChange={(e) => {
+                const vk = e.currentTarget.value.trim() || "BACK";
+                const mod = (ents()[0] ?? "").split("/")[1] ?? "Ext";
+                const qw = props.qw;
+                const tom = kindOfKey() === "tom";
+                props.edit((n, lay) =>
+                  tom
+                    ? setKeyKind(n, lay, qw, { kind: "tom", vk, mod })
+                    : setKeyKind(n, lay, qw, { kind: "vk", vk }),
+                );
+              }}
+            />
+          </label>
+          <Show when={kindOfKey() === "tom"}>
+            <label class="grid gap-1">
+              <span>ao segurar</span>
+              <select
+                class="rounded bg-bg px-2 py-1 text-text"
+                value={(ents()[0] ?? "").split("/")[1] ?? "Ext"}
+                onChange={(e) => {
+                  const mod = e.currentTarget.value;
+                  const vk = (ents()[0] ?? "BACK").split("/")[0] ?? "BACK";
+                  const qw = props.qw;
+                  props.edit((n, lay) =>
+                    setKeyKind(n, lay, qw, { kind: "tom", vk, mod }),
+                  );
+                }}
+              >
+                <For
+                  each={["Ext", "LShift", "RShift", "LCtrl", "RCtrl", "AltGr"]}
+                >
+                  {(m) => (
+                    <option value={m}>{m.replace(/^Ext$/, "Extend")}</option>
+                  )}
+                </For>
+              </select>
+            </label>
+          </Show>
+        </div>
+      </Show>
+
+      <Show when={kindOfKey() === "states" || kindOfKey() === "tom"}>
+        <div class="grid gap-2">
+          <div class="text-text">o que sai em cada camada</div>
+          <For
+            each={LAYERS.filter((l) =>
+              (props.lay?.shiftStates ?? [0, 1]).includes(l.state),
+            )}
+          >
+            {(l) => {
+              const col = (): number =>
+                props.lay ? stateColumn(props.lay, l.state) : -1;
+              const raw = (): string =>
+                col() >= 0 ? (ents()[col()] ?? "--") : "--";
+              const [kind, setKind] = createSignal<EntryKind>(entryKind(raw()));
+              const save = (k: EntryKind, v: string): void => {
+                const qw = props.qw;
+                const entry = buildEntry(k, v);
+                props.edit((n, lay) =>
+                  setStateEntry(n, lay, qw, l.state, entry),
+                );
+              };
+              return (
+                <div class="grid gap-2 md:grid-cols-[7rem_13rem_1fr] md:items-center">
+                  <span>{l.label}</span>
+                  <select
+                    class="rounded bg-bg px-2 py-1 text-text"
+                    value={entryKind(raw())}
+                    onChange={(e) => {
+                      const k = e.currentTarget.value as EntryKind;
+                      setKind(k);
+                      if (
+                        k === "none" ||
+                        k === "sys" ||
+                        k === "repeat" ||
+                        k === "compose"
+                      ) {
+                        save(k, "");
+                      }
+                    }}
+                  >
+                    <For each={KIND_OPTIONS}>
+                      {(o) => <option value={o.v}>{o.label}</option>}
+                    </For>
+                  </select>
+                  <Show
+                    when={kind() === "dk" || entryKind(raw()) === "dk"}
+                    fallback={
+                      <input
+                        class="rounded bg-bg px-2 py-1 font-mono text-text"
+                        value={entryValue(raw())}
+                        disabled={kind() === "none" || kind() === "sys"}
+                        placeholder={
+                          kind() === "ahk"
+                            ? "ex.: {Space}...{Space} ou ^{BS}"
+                            : kind() === "unicode"
+                              ? "ex.: 00e7"
+                              : kind() === "raw"
+                                ? "ex.: «…»α{Space}…"
+                                : "ex.: ç  ou  ção"
+                        }
+                        onChange={(e) => save(kind(), e.currentTarget.value)}
+                      />
+                    }
+                  >
+                    <select
+                      class="rounded bg-bg px-2 py-1 text-text"
+                      value={entryValue(raw())}
+                      onChange={(e) => save("dk", e.currentTarget.value)}
+                    >
+                      <option value="">(escolha)</option>
+                      <For each={dkList()}>
+                        {(d) => (
+                          <option value={d.code}>
+                            {d.name} (@{d.code})
+                          </option>
+                        )}
+                      </For>
+                    </select>
+                  </Show>
+                </div>
+              );
+            }}
+          </For>
+        </div>
+      </Show>
+
+      <Show when={props.lay?.extendKey}>
+        <div class="grid gap-2">
+          <div class="text-text">com Extend segurado</div>
+          <For
+            each={[1, 2, 3, 4].filter(
+              (n) => (props.lay?.extSections[n - 1] ?? "") !== "",
+            )}
+          >
+            {(lvl) => {
+              const cur = (): string =>
+                props.lay?.extend.get(props.sc)?.[lvl]?.entry ?? "";
+              return (
+                <div class="grid gap-2 md:grid-cols-[7rem_1fr_12rem] md:items-center">
+                  <span title={props.lay?.extSections[lvl - 1]}>
+                    Extend {lvl}
+                  </span>
+                  <input
+                    class="rounded bg-bg px-2 py-1 font-mono text-text"
+                    value={cur()}
+                    placeholder="nada"
+                    onChange={(e) => {
+                      const v = e.currentTarget.value.trim();
+                      const qw = props.qw;
+                      props.edit((n, lay) => setExtend(n, lay, qw, lvl, v));
+                    }}
+                  />
+                  <select
+                    class="rounded bg-bg px-2 py-1 text-text"
+                    value=""
+                    onChange={(e) => {
+                      const v = e.currentTarget.value;
+                      const qw = props.qw;
+                      if (v !== "") {
+                        props.edit((n, lay) => setExtend(n, lay, qw, lvl, v));
+                      }
+                      e.currentTarget.value = "";
+                    }}
+                  >
+                    <option value="">sugestões…</option>
+                    <For each={EXT_PRESETS}>
+                      {(x) => <option value={x}>{x}</option>}
+                    </For>
+                  </select>
+                </div>
+              );
+            }}
+          </For>
+        </div>
+      </Show>
+
+      <details>
+        <summary class="cursor-pointer text-sm">
+          linha do EPKL (avançado)
+        </summary>
+        <input
+          class="mt-2 w-full rounded bg-bg px-2 py-1 font-mono text-sm text-text"
+          value={props.project.keys[props.qw] ?? ""}
+          placeholder="(sem linha: vem do padrão do EPKL)"
+          onChange={(e) => {
+            const v = e.currentTarget.value.trim();
+            const qw = props.qw;
+            props.edit((n) => setRawKey(n, qw, v));
+          }}
+        />
+        <div class="mt-1 text-xs">
+          VK · Caps (0–5) · normal · Shift · Ctrl · AltGr · AltGr+Shift.
+          Prefixos: → texto, @ tecla morta, α AHK, † Unicode, & PowerString, ©
+          Compose, ®® repetir.
+        </div>
+      </details>
+    </section>
+  );
+}
+
+function SettingsPanel(props: {
+  project: EpklProject;
+  edit: (fn: (p: EpklProject, lay: CompiledLayout) => void) => void;
+}): JSXElement {
+  const caps = (): string => {
+    const v = props.project.keys["QWCLK"] ?? "";
+    if (/^BACK\/Ext(?:end)?\s+0\s/i.test(v)) return "modk";
+    if (/^BACK\/Ext/i.test(v)) return "backext";
+    if (/^Extend\s+Mod/i.test(v)) return "extend";
+    if (/^qwBSP|^BACK\s+VKey/i.test(v)) return "back";
+    if (/^(CapsLock|CAPITAL|VKey)/i.test(v)) return "caps";
+    return "default";
+  };
+  const set = (key: string, value: string | undefined): void =>
+    props.edit((n) => setSetting(n, key, value));
+  return (
+    <section class="grid gap-3">
+      <H2 text="Caps, Extend e Shift" fa={{ icon: "fa-sliders-h" }} />
+      <label class="grid gap-1 md:grid-cols-[14rem_1fr] md:items-center">
+        <span>tecla Caps Lock</span>
+        <select
+          class="rounded bg-sub-alt px-2 py-1 text-text"
+          value={caps()}
+          onChange={(e) => {
+            const v = e.currentTarget.value;
+            props.edit((n) => {
+              const map: Record<string, string | undefined> = {
+                default: undefined,
+                extend: "Extend Mod",
+                backext: "BACK/Ext VKey",
+                modk: "BACK/Ext 0 @ex0 @ex1 *#. @ex6 @ex7",
+                back: "qwBSP SKey",
+                caps: "CAPITAL VKey",
+              };
+              setRawKey(n, "QWCLK", map[v] ?? "");
+            });
+          }}
+        >
+          <option value="default">padrão do EPKL (Extend)</option>
+          <option value="extend">
+            Extend (segurar: setas, apagar, atalhos)
+          </option>
+          <option value="backext">tocar = Backspace, segurar = Extend</option>
+          <option value="modk">
+            tocar = tecla morta especial (MoDK), segurar = Extend
+          </option>
+          <option value="back">Backspace</option>
+          <option value="caps">Caps Lock normal</option>
+        </select>
+      </label>
+      <label class="flex items-center gap-2">
+        <input
+          type="checkbox"
+          checked={
+            (props.project.settings["stickyMods"] ?? "LShift,RShift") !== "--"
+          }
+          onChange={(e) =>
+            set("stickyMods", e.currentTarget.checked ? undefined : "--")
+          }
+        />
+        <span>
+          Shift fixo: tocar Shift sozinho deixa a próxima letra maiúscula
+        </span>
+      </label>
+      <label class="grid gap-1 md:grid-cols-[14rem_8rem] md:items-center">
+        <span>tempo do Shift fixo (ms)</span>
+        <input
+          type="number"
+          min="100"
+          max="3000"
+          class="rounded bg-sub-alt px-2 py-1 text-text"
+          value={props.project.settings["stickyTime"] ?? "800"}
+          onChange={(e) =>
+            set(
+              "stickyTime",
+              e.currentTarget.value === "800"
+                ? undefined
+                : e.currentTarget.value,
+            )
+          }
+        />
+      </label>
+      <label class="grid gap-1 md:grid-cols-[14rem_8rem] md:items-center">
+        <span>tempo de toque x segurar (ms)</span>
+        <input
+          type="number"
+          min="50"
+          max="1000"
+          class="rounded bg-sub-alt px-2 py-1 text-text"
+          value={props.project.settings["tapModTime"] ?? "200"}
+          onChange={(e) =>
+            set(
+              "tapModTime",
+              e.currentTarget.value === "200"
+                ? undefined
+                : e.currentTarget.value,
+            )
+          }
+        />
+      </label>
+      <label class="grid gap-1 md:grid-cols-[14rem_1fr] md:items-center">
+        <span>teclas que mudam a camada Extend</span>
+        <input
+          class="rounded bg-sub-alt px-2 py-1 text-text"
+          value={props.project.settings["extendMods"] ?? "RAlt,RShift"}
+          placeholder="RAlt,RShift"
+          onChange={(e) => {
+            const v = e.currentTarget.value.trim();
+            set("extendMods", v === "RAlt,RShift" ? undefined : v);
+          }}
+        />
+      </label>
+    </section>
+  );
+}

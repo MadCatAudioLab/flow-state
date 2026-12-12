@@ -1,6 +1,7 @@
 import { getConfig } from "../../config/store";
 import { logTestEvent } from "../../test/engine/events/data";
 import { getTestEventCode, keysToTrack } from "../helpers/test-event-code";
+import { epklKeyup } from "./epkl";
 
 export async function onKeyup(event: KeyboardEvent): Promise<void> {
   const now = performance.now();
@@ -14,6 +15,9 @@ export async function onKeyup(event: KeyboardEvent): Promise<void> {
       meta: event.metaKey ? true : undefined,
     });
   }
+
+  // Flow State: Tap-or-Mod do EPKL (ex.: Caps tocado = Backspace)
+  if (epklKeyup(event, now)) return;
 
   // allow arrows in arrows funbox
   const arrowsActive = getConfig.funbox.includes("arrows");

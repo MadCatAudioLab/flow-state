@@ -57,6 +57,13 @@ tecnologias do projeto original.
   **[TanStack](https://tanstack.com/)**, **[Tailwind](https://tailwindcss.com/)**,
   **[Font Awesome](https://fontawesome.com/)**, **[Howler.js](https://howlerjs.com/)**
   e todas as bibliotecas livres que o Monkeytype usa;
+- **[EPKL (EPiKaL Portable Keyboard Layout)](https://github.com/DreymaR/BigBagKbdTrixPKL)**,
+  de Øystein "DreymaR" Bech-Aase, parte do
+  **[Big Bag of Keyboard Tricks](https://dreymar.colemak.org/)**, baseado no
+  **[PKL (Portable Keyboard Layout)](https://pkl.sourceforge.net/)** de Máté
+  Farkas. Os layouts, teclas mortas, camadas Extend, Compose e PowerStrings do
+  editor de layouts EPKL são os arquivos do EPKL, usados e reempacotados com a
+  autorização do DreymaR (GPL-3.0). Veja [Layouts EPKL](#layouts-epkl);
 - às fontes livres incluídas (Roboto Mono, Lexend Deca, Fira Code, JetBrains
   Mono, OpenDyslexic e outras), cada uma com sua própria licença.
 
@@ -87,6 +94,32 @@ coisa: **digitar livros inteiros**, no seu ritmo.
 | Página | uma linha de texto | página de livro justificada, com rolagem livre pela roda do mouse e folheio com ← → |
 | Conta, ranking, anúncios, servidor | sim | **não**: tudo fica no seu aparelho |
 | Idioma | escolhido à mão | detectado ao importar o livro |
+
+### Layouts EPKL
+
+No menu da esquerda, **layouts EPKL** abre um editor visual dos layouts do
+[EPKL](https://github.com/DreymaR/BigBagKbdTrixPKL): escolha um dos layouts
+prontos (Colemak-DH, Canary, Graphite, Boo e muitos outros), arraste teclas
+para trocá-las de lugar e clique numa tecla para escrever o que ela faz em cada
+camada (normal, Shift, AltGr, Extend 1 a 4). Ligando "usar este layout na
+digitação", o Flow State passa a digitar com ele, com tudo o que o EPKL faz:
+AltGr, teclas mortas, Extend, Compose, Repeat, PowerStrings, Shift fixo e
+tocar/segurar. Assim dá para treinar o layout no navegador antes de instalar.
+
+Quando estiver bom, **baixar EPKL completo** entrega o Release oficial mais
+recente do EPKL, sem mudanças nos arquivos originais, mais:
+
+- `Layouts\_FlowState\<nome>\Layout.ini` (o seu layout, com imagens de ajuda);
+- `EPKL_Layouts_Override.ini`, que deixa o seu layout ativo (QWERTY como 2º,
+  se marcado);
+- `EPKL_Settings_Override.ini`, se você mudou alguma configuração;
+- `LEIA-ME_FlowState.txt`, com estes créditos e a lista de mudanças.
+
+O site guarda uma cópia do Release oficial (o GitHub não deixa o navegador
+baixá-lo direto) e a atualiza toda semana pelo
+[`pages.yml`](.github/workflows/pages.yml). O motor que imita o EPKL fica em
+[`frontend/src/ts/epkl/`](frontend/src/ts/epkl/) e lê os próprios `.ini` do
+EPKL, empacotados por [`scripts/epkl-bundle.mjs`](scripts/epkl-bundle.mjs).
 
 Os modos do Monkeytype (words, time, quote, zen, custom), as citações, os
 desafios e o login foram removidos. Os temas, as fontes, os sons, o cursor e a
